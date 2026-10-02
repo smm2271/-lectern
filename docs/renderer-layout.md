@@ -29,3 +29,7 @@
 本次驗證只涵蓋內建 React deck 與 Chromium。未完成原生 HTML Renderer，也未驗證實體 iPad／Safari／PDF。未來原生 iframe 必須同樣使用固定的邏輯 viewport，否則作者的 vw/vh、media query 或 JavaScript 讀取 window 尺寸仍可能導致重排；不能僅靠外層 CSS transform 宣稱任意 HTML 已符合。
 
 本次比對涵蓋來源列舉的 1920×1080、1366×1024、393×852、2560×1440，以及桌面、平板橫直向與手機橫直向；三模式、五個頁面／逐步狀態共 135 組，SDK 另有九種尺寸比對。
+
+## 原生引擎更新
+
+本輪已新增固定 1920×1080 的 opaque iframe，播放與 PDF 共用 native_runtime.js 及 native_base.css。Chromium 驗證涵蓋原生三模式九尺寸幾何、實際中文字型載入、sandbox 隔離、JS 導覽與 reveal 不重新 mount。PDF 以 screen media 使用相同引擎與字型。前述「尚未實作原生 Renderer」描述屬於上一輪狀態；實體 iPad／Safari 仍待驗收。

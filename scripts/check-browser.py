@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory() as temp:
     env["SEED_PASSWORD"] = secrets.token_urlsafe(24)
     env["E2E_PASSWORD"] = env["SEED_PASSWORD"]
     env["E2E_URL"] = "http://127.0.0.1:5173"
+    env["NATIVE_FONT_DIR"] = str(root / "apps/web/node_modules/@fontsource/noto-sans-tc/files")
     print(
         "Browser test database:",
         "PostgreSQL"
@@ -34,6 +35,7 @@ with tempfile.TemporaryDirectory() as temp:
     logs = []
     try:
         for command, cwd, name in [
+            ([sys.executable,"-m","app.pdf_worker"],root/"apps/api","pdf-worker"),
             (
                 [
                     sys.executable,
@@ -78,7 +80,7 @@ with tempfile.TemporaryDirectory() as temp:
             else:
                 raise RuntimeError("Server did not start: " + url)
         subprocess.run(
-            ["node", "scripts/e2e.cjs"], cwd=root, env=env, check=True, timeout=100
+            ["node", "scripts/e2e.cjs"], cwd=root, env=env, check=True, timeout=180
         )
     except Exception:
         for log in logs:

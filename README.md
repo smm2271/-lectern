@@ -1,13 +1,17 @@
 # Lectern
 
-HTML 原生簡報與課堂即時互動平台。目前是第一階段開發版，所有實作提交先保留本地，等待審核後再推送。
+HTML 原生簡報與課堂即時互動平台。原有課堂核心已推送；本輪新增功能先保存本地提交，供審核。
 
 ## 已可操作
 
 - 作者登入、建立課堂、QR／代碼加入、匿名／暱稱。
 - 教師電腦／平板／SDK 示例共同控制；PageUp／PageDown 逐步翻頁。
 - LOCKED 強制跟隨、FREE 自由瀏覽、PROGRESSIVE 依目前進度瀏覽。
-- 同步計時器、單選投票與四種結果可見性、Q&A 審核／投票／突出顯示。
+- HTML／CSS／JS 編輯、HTML／JSON 上傳、簡報管理、主題／版型／Detach、素材庫。
+- 不可變修訂、命名快照、版本還原、Agent MCP 與原子批次修改。
+- 固定 1920×1080 原生引擎、Reveal 群組、轉場及獨立工作程序 PDF 匯出。
+- 單選／多選／文字雲／評分／文字／排序／Quiz、四種結果可見性、Q&A。
+- 白板／投影片註記、聊天及預覽後選擇載入歷史課堂。
 - OFFER 通知與浮動視窗、FORCE 接管畫面、關閉後回到簡報。
 - PostgreSQL 交易設計、命令去重、完整狀態重連、Alembic 遷移。
 - 純 TypeScript SDK、React Provider／hooks／Adapter 示例。
@@ -74,7 +78,9 @@ apps/api/.venv/bin/python scripts/check-browser.py
 
 ## 尚未完成
 
-原生 HTML 編輯器、Theme／Layout、完整 Reveal 引擎、素材、版本／命名快照、MCP／批次修改、其他題型、白板／聊天、歷史載入、PDF、跨來源 SDK 配對、多 worker outbox 派送、效能與真實 iPad／簡報筆驗收。
+跨來源 SDK 配對、跨作者 Host 授權、精細 Agent scopes、外部物件儲存／blob 去重、完整 outbox 派送、效能與真實 iPad／簡報筆驗收。
+
+新功能操作與格式限制見 [docs/authoring.md](docs/authoring.md)；站點更新見 [docs/upgrading.md](docs/upgrading.md)。
 
 目前 WS 每 150ms 讀取持久狀態並依版本推送角色專屬快照；不是規劃中的 outbox＋LISTEN/NOTIFY 完整派送器。SQLite 僅供測試，本地瀏覽器檢查不能替代 PostgreSQL、正式部署或 Safari 裝置驗收。
 

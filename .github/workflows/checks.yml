@@ -42,6 +42,8 @@ jobs:
           uv run alembic upgrade head
           uv run pytest -q
       - run: pnpm exec playwright install --with-deps chromium
+      - working-directory: apps/api
+        run: RUN_PDF_TEST=1 NATIVE_FONT_DIR="$GITHUB_WORKSPACE/apps/web/node_modules/@fontsource/noto-sans-tc/files" uv run pytest -q tests/test_activities.py
       - run: apps/api/.venv/bin/python scripts/check-browser.py
       - uses: actions/upload-artifact@v4
         if: always()

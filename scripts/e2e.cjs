@@ -54,9 +54,21 @@ const assert = require("node:assert/strict");
     await h.getByRole("button", { name: "開始", exact: true }).click();
     // Absolute commands require the version confirmed by the prior operation.
     await h.getByText("計時中", { exact: true }).waitFor();
-    await h.getByRole("button", { name: "強制", exact: true }).click();
+    await h
+      .locator("section.card")
+      .filter({
+        has: h.getByRole("heading", { name: "同步計時器", exact: true }),
+      })
+      .getByRole("button", { name: "強制", exact: true })
+      .click();
     await a.locator(".forced-tool .clock").waitFor();
-    await h.getByRole("button", { name: "關閉", exact: true }).click();
+    await h
+      .locator("section.card")
+      .filter({
+        has: h.getByRole("heading", { name: "同步計時器", exact: true }),
+      })
+      .getByRole("button", { name: "關閉", exact: true })
+      .click();
     await a.locator(".slide").waitFor();
     await h.getByRole("button", { name: "建立題目", exact: true }).click();
     await h.getByRole("button", { name: "開始作答", exact: true }).click();
@@ -209,6 +221,218 @@ const assert = require("node:assert/strict");
       fullPage: true,
     });
     await display.screenshot({ path: "artifacts/display-layout.png" });
+    // Author a native deck, then exercise the same isolated engine in all modes.
+    await h.goto(base + "/presentations");
+    h.once("dialog", (d) => d.accept("原生編輯驗證"));
+    await h.getByRole("button", { name: "新增簡報", exact: true }).click();
+    await h.waitForURL("**/presentations/*");
+    await h
+      .getByLabel("HTML 原始碼")
+      .fill(
+        '<h1 id="title">固定畫布測試</h1><p class="reveal">逐步顯示</p><button id="next">下一步</button>',
+      );
+    await h.getByRole("button", { name: "CSS", exact: true }).click();
+    await h
+      .getByLabel("CSS 原始碼")
+      .fill(
+        "h1{font-size:88px;margin:120px;width:1000px}p{font-size:48px}.reveal{margin-left:120px}",
+      );
+    await h.getByRole("button", { name: "JS", exact: true }).click();
+    await h
+      .getByLabel("JS 原始碼")
+      .fill(
+        "window.mounts=(window.mounts||0)+1;document.querySelector('#next').onclick=()=>presentation.next();",
+      );
+    await h.getByLabel("逐步顯示數").fill("1");
+    await h
+      .getByLabel("Reveal 群組", { exact: true })
+      .fill('[{"selector":".reveal","enter":1}]');
+    await h.getByLabel("修訂說明").fill("瀏覽器驗證");
+    await h.getByRole("button", { name: "儲存修訂", exact: true }).click();
+    await h.getByText("修訂 2", { exact: true }).waitFor();
+    await h.getByRole("button", { name: "更新預覽", exact: true }).click();
+    await h
+      .frameLocator('iframe[title="原生投影片"]')
+      .getByText("固定畫布測試", { exact: true })
+      .waitFor();
+    await h.getByRole("button", { name: "產生 PDF", exact: true }).click();
+    await h.getByRole("link", { name: "下載 PDF", exact: true }).waitFor();
+    const pdfResponse = await hostContext.request.get(
+      base +
+        (await h
+          .getByRole("link", { name: "下載 PDF", exact: true })
+          .getAttribute("href")),
+    );
+    assert.equal(pdfResponse.status(), 200);
+    assert.equal((await pdfResponse.body()).subarray(0, 4).toString(), "%PDF");
+    await h
+      .getByRole("button", { name: "用已儲存版本開課", exact: true })
+      .click();
+    await h.waitForURL("**/host");
+    const nativeId = new URL(h.url()).pathname.split("/")[2];
+    await h.getByText("● 已連線", { exact: true }).waitFor();
+    const nativeCode = await h.locator(".join-code").innerText();
+    await a.goto(base + "/join/" + nativeCode);
+    await a.getByRole("button", { name: "跟隨講師", exact: true }).click();
+    await a.waitForURL("**/audience?mode=follow");
+    await display.goto(base + "/sessions/" + nativeId + "/display");
+    for (const page of [h, a, display])
+      await page
+        .frameLocator('iframe[title="原生投影片"]')
+        .getByText("固定畫布測試", { exact: true })
+        .waitFor();
+    const nativeGeometry = async (page) =>
+      page
+        .frameLocator('iframe[title="原生投影片"]')
+        .locator("body")
+        .evaluate(async (body) => {
+          await document.fonts.ready;
+          const title = body.querySelector("h1");
+          const r = title.getBoundingClientRect();
+          return {
+            width: innerWidth,
+            height: innerHeight,
+            title: { x: r.x, y: r.y, width: r.width, height: r.height },
+            mode: presentation.mode,
+            mounts: window.mounts,
+            origin: location.origin,
+          };
+        });
+    const nativeBaseline = await nativeGeometry(h);
+    assert.equal(
+      await h
+        .frameLocator('iframe[title="原生投影片"]')
+        .locator("body")
+        .evaluate(() =>
+          document.fonts.check('88px "Noto Sans TC"', "固定畫布測試"),
+        ),
+      true,
+      "Native Chinese font must load in the opaque sandbox",
+    );
+    assert.equal(nativeBaseline.width, 1920);
+    assert.equal(nativeBaseline.height, 1080);
+    for (const page of [h, a, display])
+      for (const size of sizes) {
+        await page.setViewportSize(size);
+        const value = await nativeGeometry(page);
+        assert.deepEqual(value.title, nativeBaseline.title);
+        assert.equal(value.width, 1920);
+        assert.equal(value.height, 1080);
+      }
+    assert.equal((await nativeGeometry(a)).mode, "audience");
+    assert.equal((await nativeGeometry(display)).mode, "display");
+    await h
+      .frameLocator('iframe[title="原生投影片"]')
+      .getByRole("button", { name: "下一步", exact: true })
+      .click();
+    await a
+      .frameLocator('iframe[title="原生投影片"]')
+      .getByText("逐步顯示", { exact: true })
+      .waitFor({ state: "visible" });
+    assert.equal((await nativeGeometry(h)).mounts, 1);
+    // Opaque sandbox blocks source access to Host credentials and DOM.
+    const sandboxed = await h
+      .frameLocator('iframe[title="原生投影片"]')
+      .locator("body")
+      .evaluate(() => {
+        try {
+          return parent.document.cookie;
+        } catch {
+          return "blocked";
+        }
+      });
+    assert.equal(sandboxed, "blocked");
+    await h.getByRole("button", { name: "新增空白白板", exact: true }).click();
+    await h.locator(".drawing-canvas svg").waitFor();
+    await h.getByRole("button", { name: "開啟聊天", exact: true }).click();
+    await h.getByLabel("訊息", { exact: true }).fill("原生課堂聊天");
+    await h.getByRole("button", { name: "傳送訊息", exact: true }).click();
+    await h.getByText("原生課堂聊天", { exact: true }).waitFor();
+    await h.reload();
+    await h.getByText("原生課堂聊天", { exact: true }).waitFor();
+    await h.locator(".drawing-canvas svg").waitFor();
+    await h.setViewportSize({ width: 1440, height: 1000 });
+    await h.screenshot({ path: "artifacts/native-host.png", fullPage: true });
+    await a.setViewportSize({ width: 393, height: 852 });
+    await a.screenshot({
+      path: "artifacts/native-audience.png",
+      fullPage: true,
+    });
+    await h.getByRole("button", { name: "強制聊天檢視", exact: true }).click();
+    await a
+      .locator(".forced-tool")
+      .getByLabel("訊息", { exact: true })
+      .fill("学生端訊息");
+    await a
+      .locator(".forced-tool")
+      .getByRole("button", { name: "傳送訊息", exact: true })
+      .click();
+    await h.getByText("学生端訊息", { exact: true }).waitFor();
+    await h.getByRole("button", { name: "關閉聊天檢視", exact: true }).click();
+    const boardSvg = h.locator(".drawing-canvas svg");
+    await boardSvg.scrollIntoViewIfNeeded();
+    const box = await boardSvg.boundingBox();
+    await h.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
+    await h.mouse.down();
+    await h.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.8, {
+      steps: 10,
+    });
+    await h.mouse.up();
+    await h
+      .locator('.drawing-canvas svg polyline[points]:not([points=""])')
+      .first()
+      .waitFor();
+    await h.getByText("新增其他題型／Quiz（測驗）", { exact: true }).click();
+    const builder = h
+      .locator("details")
+      .filter({
+        has: h.getByText("新增其他題型／Quiz（測驗）", { exact: true }),
+      });
+    await builder
+      .getByLabel("題型", { exact: true })
+      .selectOption("word_cloud");
+    await builder.getByLabel("題目", { exact: true }).fill("文字雲驗證");
+    await builder
+      .getByRole("button", { name: "建立待開始題目", exact: true })
+      .click();
+    const poll = h
+      .locator(".poll")
+      .filter({
+        has: h.getByRole("heading", { name: "文字雲驗證", exact: true }),
+      });
+    await poll.getByRole("button", { name: "開始作答", exact: true }).click();
+    await poll.getByRole("button", { name: "結束作答", exact: true }).waitFor();
+    await poll
+      .locator("..")
+      .getByRole("button", { name: "強制檢視", exact: true })
+      .click();
+    await a
+      .locator(".forced-tool")
+      .getByLabel("你的回答", { exact: true })
+      .fill("Lectern");
+    await a
+      .locator(".forced-tool")
+      .getByRole("button", { name: "送出回答", exact: true })
+      .click();
+    await poll.getByText("共 1 人作答", { exact: true }).waitFor();
+    await h.goto(base + "/sessions");
+    await h.getByLabel("課堂名稱").fill("歷史載入驗證");
+    await h.getByRole("button", { name: "建立並開始", exact: true }).click();
+    await h.waitForURL("**/host");
+    await h.getByText("● 已連線", { exact: true }).waitFor();
+    await h.getByText("載入歷史課堂", { exact: true }).click();
+    await h.getByLabel("來源", { exact: true }).selectOption(nativeId);
+    await h.getByRole("button", { name: "預覽載入", exact: true }).click();
+    await h
+      .getByRole("button", { name: "確認載入所選內容", exact: true })
+      .click();
+    await h
+      .locator(".poll")
+      .filter({
+        has: h.getByRole("heading", { name: "文字雲驗證", exact: true }),
+      })
+      .getByText("共 0 人作答", { exact: true })
+      .waitFor();
     if (errors.length) throw Error(errors.join("\n"));
     fs.writeFileSync(
       "artifacts/e2e-result.json",
@@ -224,6 +448,10 @@ const assert = require("node:assert/strict");
             "學生重新載入恢復",
             "三模式、九種尺寸固定畫布與文字換行一致",
             "React SDK 示例九種尺寸排版一致",
+            "原生作者儲存／三模式固定幾何／隔離／JS 導覽",
+            "白板筆跡／聊天保存、學生傳送及重新載入",
+            "文字雲 UI 作答／歷史載入不複製答案",
+            "PDF 工作佇列與授權下載",
           ],
           sessionId,
           consoleErrors: errors,
@@ -233,7 +461,7 @@ const assert = require("node:assert/strict");
         2,
       ),
     );
-    console.log("E2E passed: 8 scenarios, no browser errors");
+    console.log("E2E passed: 12 scenarios, no browser errors");
   } catch (error) {
     fs.mkdirSync("artifacts", { recursive: true });
     for (const [name, page] of [
