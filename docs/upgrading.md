@@ -1,9 +1,9 @@
 # 更新已部署站點
 
-本輪包含資料庫 migration 與新的 PDF worker。審核並推送後，先備份 PostgreSQL，再取得 implementation/local 的新版本；不要用 pytest 指向正式 DB。
+本輪包含資料庫 migration 與新的 PDF worker。審核並推送後，先備份 PostgreSQL，再取得 main 的新版本；不要用 pytest 指向正式 DB。
 
 ```bash
-git checkout implementation/local
+git checkout main
 git pull --ff-only
 docker compose --env-file .env -f infra/compose.yaml build api pdf-worker web
 docker compose --env-file .env -f infra/compose.yaml run --rm migrate
