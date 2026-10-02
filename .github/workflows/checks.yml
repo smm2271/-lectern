@@ -1,0 +1,50 @@
+name: checks
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.0-alpine
+        env:
+          POSTGRES_USER: lectern
+          POSTGRES_PASSWORD: ci-test-only
+          POSTGRES_DB: lectern_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lectern -d lectern_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      DATABASE_URL: postgresql+psycopg://lectern:ci-test-only@localhost:5432/lectern_test
+      TEST_DATABASE_URL: postgresql+psycopg://lectern:ci-test-only@localhost:5432/lectern_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm install -g pnpm@11.25.0
+      - run: pip install uv==0.12.19
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --project apps/api --frozen
+      - run: pnpm test && pnpm build
+      - run: apps/api/.venv/bin/python scripts/check-contracts.py
+      - run: uv run --project apps/api ruff check apps/api scripts/check-browser.py --select E9,F63,F7,F82
+      - working-directory: apps/api
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+          uv run pytest -q
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: apps/api/.venv/bin/python scripts/check-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-check
+          path: artifacts/*.png
