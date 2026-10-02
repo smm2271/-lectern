@@ -1,3 +1,4 @@
+import { SlideViewport } from "./SlideViewport";
 import { useMemo, useEffect, useRef, useState } from "react";
 import {
   PresentationController,
@@ -34,29 +35,31 @@ function ExistingReactDeck() {
   const index = manifest.slides.findIndex((s) => s.id === state.slideId);
   return (
     <>
-      <section className="slide">
-        <div className="slide-top">
-          REACT SDK DEMO<span>{index + 1} / 3</span>
-        </div>
-        <p className="eyebrow">沿用你的 React 簡報</p>
-        <h1>
-          {
-            [
-              "接上 SDK，\n就能一起控制。",
-              "所有操作，\n走同一個控制器。",
-              "現在，開始你的課堂。",
-            ][index]
-          }
-        </h1>
-        <p>目前頁面：{state.slideId}</p>
-        <p className={state.revealStep >= 1 ? "" : "concealed"}>
-          PageUp／PageDown 與平板操作共用正式狀態。
-        </p>
-        <p className={state.revealStep >= 2 ? "" : "concealed"}>
-          既有簡報不用搬進原生編輯器。
-        </p>
-        <footer>SDK · 步驟 {state.revealStep}</footer>
-      </section>
+      <SlideViewport>
+        <section className="slide">
+          <div className="slide-top">
+            REACT SDK DEMO<span>{index + 1} / 3</span>
+          </div>
+          <p className="eyebrow">沿用你的 React 簡報</p>
+          <h1>
+            {
+              [
+                "接上 SDK，\n就能一起控制。",
+                "所有操作，\n走同一個控制器。",
+                "現在，開始你的課堂。",
+              ][index]
+            }
+          </h1>
+          <p>目前頁面：{state.slideId}</p>
+          <p className={state.revealStep >= 1 ? "" : "concealed"}>
+            PageUp／PageDown 與平板操作共用正式狀態。
+          </p>
+          <p className={state.revealStep >= 2 ? "" : "concealed"}>
+            既有簡報不用搬進原生編輯器。
+          </p>
+          <footer>SDK · 步驟 {state.revealStep}</footer>
+        </section>
+      </SlideViewport>
       <div className="row navigation">
         <button onClick={() => controller.previous()}>← 上一步</button>
         <button className="primary" onClick={() => controller.next()}>

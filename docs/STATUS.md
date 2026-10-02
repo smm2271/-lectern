@@ -7,6 +7,7 @@
 - 作者登入、建立課堂、匿名／暱稱加入、QR 與代碼。
 - 同一作者的多個 Host 裝置控制唯一狀態，學生收到角色專屬 snapshot。
 - React Adapter 示例、獨立播放、Keyboard 控制；SDK 命令與教師操作共同走後端導航規則。
+- Host／Display／Audience 與 SDK 示例共用固定邏輯畫布，等比例縮放，手機不再改成 4:3。
 - Lobby、Follow、LOCKED／FREE／PROGRESSIVE；講師回跳時依目前進度限制學生。
 - 計時器、單選投票、四種結果政策、Q&A 審核／贊同／突出顯示。
 - OFFER 通知與浮動視窗、FORCE 接管、關閉後回到原位置。
@@ -37,7 +38,7 @@
 | TypeScript / Vite   | 全 workspace typecheck 與正式 build 通過                                                         |
 | Schema              | JSON Schema 與 Pydantic CommandEnvelope 一致                                                     |
 | Alembic             | SQLite upgrade → downgrade → upgrade 通過；另成功產生 PostgreSQL offline SQL，非 PostgreSQL 實跑 |
-| Chromium            | 6 個端到端情境通過；教師 desktop 與 Audience 手機 viewport，沒有 pageerror                       |
+| Chromium            | 8 個端到端情境通過；三模式五尺寸排版／換行比對，沒有 pageerror                                   |
 | 語法／未定義名稱    | Ruff E9/F63/F7/F82 檢查通過                                                                      |
 | 畫面                | 實際截圖檢視，中文字型已隨 build 提供，不依賴外部 Google Fonts                                   |
 | Git                 | 本地每項變更提交，待最終審核；未推送                                                             |
@@ -58,3 +59,7 @@ Chromium 情境：登入／建立／加入；React Adapter PgDown 同步教師�
 ## 下一階段的具體入口
 
 先在真實 PostgreSQL 執行已有測試與 migration，完成事件 dispatcher 和跨作者 Host；再進 P5 原生 source／Renderer／不可變 revision，最後擴充主題／Agent／工具／PDF。勿因骨架存在而標為已完成後續功能。
+
+## 本輪資料來源與版面核對
+
+重新讀取正式 Notion 規格並檢查目前 demo。已修正 viewport 字級、模式字級覆寫及手機比例變更造成的跑版。新加入的「保持簡報模式一致」對話尚未能取得完整內容；不宣稱已逐項核對新對話。具體來源、實作預設與原生 Renderer 後續限制見 [renderer-layout.md](renderer-layout.md)。

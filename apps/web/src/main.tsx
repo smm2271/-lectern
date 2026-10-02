@@ -14,6 +14,7 @@ import "@fontsource/noto-sans-tc/400.css";
 import "@fontsource/noto-sans-tc/700.css";
 import "./style.css";
 import { ExternalDemo } from "./ExternalDemo";
+import { SlideViewport } from "./SlideViewport";
 const sample: PresentationManifest = {
   schemaVersion: 1,
   id: "lectern-demo",
@@ -210,52 +211,54 @@ function Deck({
 }) {
   const index = manifest.slides.findIndex((s) => s.id === position.slideId);
   return (
-    <section className="slide" aria-label={`第 ${index + 1} 頁`}>
-      <div className="slide-top">
-        LECTERN{" "}
-        <span>
-          {index + 1} / {manifest.slides.length}
-        </span>
-      </div>
-      {index === 0 ? (
-        <>
-          <p className="eyebrow">讓教學，自由移動</p>
-          <h1>
-            一個課堂。
-            <br />
-            所有畫面，同步。
-          </h1>
-          <p className={position.revealStep >= 1 ? "" : "concealed"}>
-            平板與簡報筆，控制同一份正式狀態。
-          </p>
-          <p className={position.revealStep >= 2 ? "" : "concealed"}>
-            學生中途加入，也能跟上現在的進度。
-          </p>
-        </>
-      ) : index === 1 ? (
-        <>
-          <p className="eyebrow">互動，由你決定</p>
-          <h1>提問、投票、計時。</h1>
-          <p>由講師選擇何時開始，讓工具回到教學情境。</p>
-          <div
-            className={
-              position.revealStep >= 1 ? "callout" : "callout concealed"
-            }
-          >
-            提供檢視 → 自行開啟　／　強制檢視 → 直接進入
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="eyebrow">已經準備好</p>
-          <h1>把想法帶進課堂。</h1>
-          <p>這份示例簡報使用共用導航契約，支持逐步顯示與跨裝置操作。</p>
-        </>
-      )}
-      <footer>
-        {position.slideId} · 步驟 {position.revealStep}
-      </footer>
-    </section>
+    <SlideViewport>
+      <section className="slide" aria-label={`第 ${index + 1} 頁`}>
+        <div className="slide-top">
+          LECTERN{" "}
+          <span>
+            {index + 1} / {manifest.slides.length}
+          </span>
+        </div>
+        {index === 0 ? (
+          <>
+            <p className="eyebrow">讓教學，自由移動</p>
+            <h1>
+              一個課堂。
+              <br />
+              所有畫面，同步。
+            </h1>
+            <p className={position.revealStep >= 1 ? "" : "concealed"}>
+              平板與簡報筆，控制同一份正式狀態。
+            </p>
+            <p className={position.revealStep >= 2 ? "" : "concealed"}>
+              學生中途加入，也能跟上現在的進度。
+            </p>
+          </>
+        ) : index === 1 ? (
+          <>
+            <p className="eyebrow">互動，由你決定</p>
+            <h1>提問、投票、計時。</h1>
+            <p>由講師選擇何時開始，讓工具回到教學情境。</p>
+            <div
+              className={
+                position.revealStep >= 1 ? "callout" : "callout concealed"
+              }
+            >
+              提供檢視 → 自行開啟　／　強制檢視 → 直接進入
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="eyebrow">已經準備好</p>
+            <h1>把想法帶進課堂。</h1>
+            <p>這份示例簡報使用共用導航契約，支持逐步顯示與跨裝置操作。</p>
+          </>
+        )}
+        <footer>
+          {position.slideId} · 步驟 {position.revealStep}
+        </footer>
+      </section>
+    </SlideViewport>
   );
 }
 function Login() {
