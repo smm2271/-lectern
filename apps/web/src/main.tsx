@@ -1,3 +1,4 @@
+import { Drawing, Chat, SessionExtras } from "./Activities";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import QRCode from "qrcode";
@@ -7,12 +8,15 @@ import {
   allowedPosition,
   type PresentationState,
   type PresentationManifest,
+  type NavigationIntent,
   type SessionState,
   type ToolView,
 } from "@lectern/presentation-core";
 import "@fontsource/noto-sans-tc/400.css";
 import "@fontsource/noto-sans-tc/700.css";
 import "./style.css";
+import { Authoring } from "./Authoring";
+import { NativeRenderer } from "./NativeRenderer";
 import { ExternalDemo } from "./ExternalDemo";
 import { SlideViewport } from "./SlideViewport";
 const sample: PresentationManifest = {
@@ -68,6 +72,7 @@ type Snapshot = {
   manifest: PresentationManifest | null;
   runs: any[];
   role?: string;
+  nativeDocument?: any;
 };
 function Alert({ error }: { error: string }) {
   return error ? (
@@ -89,6 +94,7 @@ function useRoom(id: string) {
   const [error, setError] = useState("");
   const client = useRef<ClassroomClient | null>(null);
   const version = useRef(-1);
+  const native = useRef<any>(null);
   useEffect(() => {
     let disposed = false;
     version.current = -1;
@@ -105,14 +111,47 @@ function useRoom(id: string) {
       },
     );
     client.current = c;
+    let nativeKey = "";
+    const acceptSnapshot = async (value: any, serverTime?: string) => {
+      const key = value.nativeDocument
+        ? value.manifest.id + ":" + value.manifest.revision
+        : "";
+      if (key !== nativeKey) {
+        native.current = key ? await api(`/sessions/${id}/native`) : null;
+        nativeKey = key;
+      }
+      if (disposed || value.state.version < version.current) return;
+      version.current = value.state.version;
+      setSnap({
+        ...value,
+        nativeDocument: native.current,
+        clockOffset: serverTime ? Date.parse(serverTime) - Date.now() : 0,
+      });
+    };
+    const refreshAssets = setInterval(
+      () => {
+        if (native.current)
+          api(`/sessions/${id}/native`)
+            .then((document) => {
+              if (!disposed) {
+                native.current = document;
+                setSnap((previous) =>
+                  previous
+                    ? { ...previous, nativeDocument: document }
+                    : previous,
+                );
+              }
+            })
+            .catch((e) => setError(e.message));
+      },
+      30 * 60 * 1000,
+    );
     const unsub = c.subscribe((e) => {
       if (disposed) return;
       if (e.type === "session.snapshot" && e.version >= version.current) {
-        version.current = e.version;
-        setSnap({
-          ...e.payload,
-          clockOffset: Date.parse(e.serverTime) - Date.now(),
-        });
+        void acceptSnapshot(e.payload, e.serverTime).catch((e) =>
+          setError(e.message),
+        );
       }
       if (e.type === "command.ack" && e.version > version.current) {
         version.current = e.version;
@@ -124,20 +163,22 @@ function useRoom(id: string) {
         setError(labels[e.payload.code] ?? e.payload.code);
         if (e.payload.snapshot) {
           version.current = e.version;
-          setSnap(e.payload.snapshot);
+          void acceptSnapshot(e.payload.snapshot, e.serverTime).catch((e) =>
+            setError(e.message),
+          );
         }
       }
     });
     api(`/sessions/${id}`)
-      .then((s) => {
+      .then(async (s) => {
+        await acceptSnapshot(s);
         if (disposed) return;
-        setSnap(s);
-        version.current = s.state.version;
         void c.connect();
       })
       .catch((e) => setError(e.message));
     return () => {
       disposed = true;
+      clearInterval(refreshAssets);
       unsub();
       c.close();
       client.current = null;
@@ -205,10 +246,25 @@ function Timer({
 function Deck({
   manifest,
   position,
+  nativeDocument,
+  mode = "host",
+  onNavigate,
 }: {
+  nativeDocument?: any;
+  mode?: string;
+  onNavigate?: (intent: any) => void;
   manifest: PresentationManifest;
   position: PresentationState;
 }) {
+  if (nativeDocument)
+    return (
+      <NativeRenderer
+        document={nativeDocument}
+        position={position}
+        mode={mode}
+        onNavigate={onNavigate}
+      />
+    );
   const index = manifest.slides.findIndex((s) => s.id === position.slideId);
   return (
     <SlideViewport>
@@ -324,6 +380,9 @@ function Sessions() {
         <div className="brand">
           L<span>Lectern</span>
         </div>
+        <a className="button" href="/presentations">
+          簡報庫
+        </a>
         <button
           onClick={async () => {
             await api("/auth/logout", {});
@@ -501,6 +560,15 @@ function Poll({
   host: boolean;
   send: (type: string, payload?: unknown) => void;
 }) {
+  const [text, setText] = useState(""),
+    [chosen, setChosen] = useState<number[]>([]),
+    [rating, setRating] = useState(run.definition.minimum || 1),
+    [order, setOrder] = useState<number[]>(
+      run.definition.options.map((_: any, i: number) => i),
+    );
+  const kind = run.definition.type || "choice";
+  const submit = (answer: any) =>
+    send("response.submit", { runId: run.id, answer });
   return (
     <section className="poll">
       <span className="badge">
@@ -511,22 +579,145 @@ function Poll({
             : "準備中"}
       </span>
       <h2>{run.definition.prompt}</h2>
-      {run.definition.options.map((o: string, i: number) => (
+      {kind === "choice" &&
+        run.definition.options.map((o: string, i: number) => (
+          <button
+            className={
+              "option " +
+              (run.myAnswer?.option === i || chosen.includes(i)
+                ? "selected"
+                : "")
+            }
+            key={i}
+            disabled={host || run.status !== "open"}
+            onClick={() =>
+              run.definition.multiple
+                ? setChosen(
+                    chosen.includes(i)
+                      ? chosen.filter((v) => v !== i)
+                      : [...chosen, i],
+                  )
+                : submit({ option: i })
+            }
+          >
+            <span>{String.fromCharCode(65 + i)}</span>
+            {o}
+            {run.results && <b>{run.results.counts[i]} 票</b>}
+          </button>
+        ))}
+      {kind === "choice" && run.definition.multiple && !host && (
         <button
-          className={"option " + (run.myAnswer?.option === i ? "selected" : "")}
-          key={i}
-          disabled={host || run.status !== "open"}
-          onClick={() => send("response.submit", { runId: run.id, option: i })}
+          disabled={run.status !== "open" || !chosen.length}
+          onClick={() => submit({ options: chosen })}
         >
-          <span>{String.fromCharCode(65 + i)}</span>
-          {o}
-          {run.results && <b>{run.results.counts[i]} 票</b>}
+          送出多選
         </button>
-      ))}
+      )}
+      {["open_text", "word_cloud"].includes(kind) && !host && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit({ text });
+          }}
+        >
+          <label>
+            你的回答
+            <textarea
+              maxLength={kind === "word_cloud" ? 80 : 4000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+          <button disabled={run.status !== "open" || !text.trim()}>
+            送出回答
+          </button>
+        </form>
+      )}
+      {kind === "rating" && !host && (
+        <>
+          <label>
+            評分 {rating}
+            <input
+              type="range"
+              min={run.definition.minimum}
+              max={run.definition.maximum}
+              value={rating}
+              onChange={(e) => setRating(Number(e.target.value))}
+            />
+          </label>
+          <button
+            disabled={run.status !== "open"}
+            onClick={() => submit({ value: rating })}
+          >
+            送出評分
+          </button>
+        </>
+      )}
+      {kind === "ranking" && !host && (
+        <>
+          <ol>
+            {order.map((index, i) => (
+              <li key={index}>
+                {run.definition.options[index]}{" "}
+                <button
+                  disabled={i === 0 || run.status !== "open"}
+                  onClick={() => {
+                    const next = [...order];
+                    [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                    setOrder(next);
+                  }}
+                >
+                  上移
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button
+            disabled={run.status !== "open"}
+            onClick={() => submit({ ranking: order })}
+          >
+            送出排序
+          </button>
+        </>
+      )}
+      {run.myAnswer && <p>已儲存你的回答</p>}
+      {run.results && kind === "word_cloud" && (
+        <div className="word-cloud">
+          {Object.entries(run.results.words).map(([word, count]) => (
+            <span
+              key={word}
+              style={{ fontSize: Math.min(48, 16 + Number(count) * 4) }}
+            >
+              {word} × {String(count)}{" "}
+            </span>
+          ))}
+        </div>
+      )}
+      {run.results &&
+        kind === "open_text" &&
+        run.results.texts.map((v: string, i: number) => <p key={i}>{v}</p>)}
+      {run.results && kind === "rating" && (
+        <p>平均 {run.results.average?.toFixed(2) ?? "—"}</p>
+      )}
+      {run.results && kind === "ranking" && (
+        <ol>
+          {run.definition.options.map((v: string, i: number) => (
+            <li key={i}>
+              {v}：{run.results.scores[i]} 分
+            </li>
+          ))}
+        </ol>
+      )}
       {run.results && <p>共 {run.results.total} 人作答</p>}
-      {run.definition.correctAnswer !== undefined && (
+      {run.definition.correctAnswer != null && (
         <div className="callout">
-          正確答案：{run.definition.options[run.definition.correctAnswer]}
+          正確答案：
+          {(Array.isArray(run.definition.correctAnswer)
+            ? run.definition.correctAnswer
+            : [run.definition.correctAnswer]
+          )
+            .map((i: number) => run.definition.options[i])
+            .join("、")}
           <p>{run.definition.explanation}</p>
         </div>
       )}
@@ -567,6 +758,7 @@ function QABoard({
   const [boards, setBoards] = useState<any[]>([]);
   const [text, setText] = useState("");
   const [anonymous, setAnonymous] = useState(true);
+  const [boardId, setBoardId] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     api(`/sessions/${id}/qa`)
@@ -576,11 +768,48 @@ function QABoard({
   return (
     <section>
       <h2>課堂問答</h2>
+      {host && (
+        <button
+          onClick={async () => {
+            try {
+              const title = prompt("新看板名稱");
+              if (title)
+                await api(`/sessions/${id}/qa-boards`, {
+                  title,
+                  moderation: false,
+                });
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          }}
+        >
+          新增問答板
+        </button>
+      )}
+      {!host && boards.length > 1 && (
+        <label>
+          提問看板
+          <select
+            value={boardId || boards[0]?.id}
+            onChange={(e) => setBoardId(e.target.value)}
+          >
+            {boards.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {!host && boards[0] && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            send("qa.submit", { boardId: boards[0].id, text, anonymous });
+            send("qa.submit", {
+              boardId: boardId || boards[0].id,
+              text,
+              anonymous,
+            });
             setText("");
           }}
         >
@@ -607,6 +836,27 @@ function QABoard({
       {boards.map((b) => (
         <div key={b.id}>
           <h3>{b.title}</h3>
+          {host && (
+            <div className="row">
+              <button
+                onClick={() =>
+                  send("qa.configure", { boardId: b.id, isOpen: !b.isOpen })
+                }
+              >
+                {b.isOpen ? "關閉提問" : "開放提問"}
+              </button>
+              <button
+                onClick={() =>
+                  send("qa.configure", {
+                    boardId: b.id,
+                    moderation: !b.moderation,
+                  })
+                }
+              >
+                {b.moderation ? "停用審核" : "啟用審核"}
+              </button>
+            </div>
+          )}
           {b.questions.length ? (
             b.questions.map((q: any) => (
               <article
@@ -615,7 +865,7 @@ function QABoard({
               >
                 <p>{q.text}</p>
                 <small>
-                  {q.name ?? "匿名"} ·{" "}
+                  {q.name ?? "匿名"} {q.fromHistory ? "（歷史提問）" : ""} ·{" "}
                   {q.status === "pending"
                     ? "待審核"
                     : q.status === "answered"
@@ -691,6 +941,16 @@ function Tool({
     const run = snap.runs.find((r) => r.id === tool.instanceId);
     return run ? <Poll run={run} host={host} send={send} /> : <p>找不到題目</p>;
   }
+  if (tool.type === "chat") return <Chat snap={snap} host={host} send={send} />;
+  if (tool.type === "whiteboard")
+    return (
+      <Drawing
+        board={(snap.state as any).drawings?.[tool.instanceId]}
+        snap={snap}
+        host={host}
+        send={send}
+      />
+    );
   return (
     <QABoard id={id} host={host} send={send} version={snap.state.version} />
   );
@@ -756,7 +1016,17 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
             send={send}
           />
         ) : snap.manifest && state.presentation ? (
-          <Deck manifest={snap.manifest} position={state.presentation} />
+          <Deck
+            manifest={snap.manifest}
+            position={state.presentation}
+            nativeDocument={snap.nativeDocument}
+            mode={display ? "display" : "host"}
+            onNavigate={
+              display
+                ? undefined
+                : (intent) => send("presentation." + intent.type, intent)
+            }
+          />
         ) : (
           <Timer timer={state.timer} serverOffset={snap.clockOffset} />
         )}
@@ -802,7 +1072,17 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
         <section>
           <div className="preview">
             {snap.manifest && state.presentation ? (
-              <Deck manifest={snap.manifest} position={state.presentation} />
+              <Deck
+                manifest={snap.manifest}
+                position={state.presentation}
+                nativeDocument={snap.nativeDocument}
+                mode={display ? "display" : "host"}
+                onNavigate={
+                  display
+                    ? undefined
+                    : (intent) => send("presentation." + intent.type, intent)
+                }
+              />
             ) : (
               <div className="empty">獨立課堂工具模式</div>
             )}
@@ -1060,11 +1340,19 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
           </section>
         </aside>
       </div>
+      <SessionExtras
+        id={id}
+        snap={snap}
+        host={true}
+        send={send}
+        api={api}
+        onError={setError}
+      />
     </main>
   );
 }
 function AudiencePage({ id }: { id: string }) {
-  const { snap, online, error, send } = useRoom(id);
+  const { snap, online, error, send, setError } = useRoom(id);
   const [follow, setFollow] = useState(
     new URLSearchParams(location.search).get("mode") !== "begin",
   );
@@ -1096,17 +1384,25 @@ function AudiencePage({ id }: { id: string }) {
       </main>
     );
   const pos = local ?? snap.state.presentation;
-  const navigateLocal = (type: "next" | "previous") => {
+  const navigateLocal = (type: "next" | "previous" | NavigationIntent) => {
     if (!snap.manifest || !pos || !snap.state.presentation) return;
-    setFollow(false);
-    setLocal(
-      allowedPosition(
-        snap.manifest,
-        navigate(snap.manifest, pos, { type }),
-        snap.state.presentation,
-        snap.state.navigationPolicy,
-      ),
-    );
+    try {
+      setFollow(false);
+      setLocal(
+        allowedPosition(
+          snap.manifest,
+          navigate(
+            snap.manifest,
+            pos,
+            typeof type === "string" ? { type } : type,
+          ),
+          snap.state.presentation,
+          snap.state.navigationPolicy,
+        ),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
   const forced = snap.state.tools.forced;
   const offered = snap.state.tools.offered.filter(
@@ -1145,7 +1441,13 @@ function AudiencePage({ id }: { id: string }) {
           <Tool tool={active} snap={snap} id={id} host={false} send={send} />
         </section>
       ) : snap.manifest && pos ? (
-        <Deck manifest={snap.manifest} position={pos} />
+        <Deck
+          manifest={snap.manifest}
+          position={pos}
+          nativeDocument={snap.nativeDocument}
+          mode="audience"
+          onNavigate={navigateLocal}
+        />
       ) : (
         <div className="card">
           <h1>你已加入課堂。</h1>
@@ -1239,6 +1541,8 @@ function App() {
   }, []);
   if (!ready) return <main className="page">正在準備…</main>;
   const path = location.pathname;
+  if (path === "/presentations" || path.startsWith("/presentations/"))
+    return logged ? <Authoring api={api} id={path.split("/")[2]} /> : <Login />;
   const match = path.match(/^\/sessions\/([^/]+)\/(host|display|audience)$/);
   if (path === "/examples/react-deck") {
     const sessionId = new URLSearchParams(location.search).get("sessionId");

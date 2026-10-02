@@ -592,3 +592,41 @@ details > section {
     font-size: 52px;
   }
 }
+.source-editor {
+  min-height: 360px;
+  font: 14px/1.6 monospace;
+  tab-size: 2;
+}
+.extras-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.drawing-canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: white;
+  overflow: hidden;
+}
+.drawing-canvas > .slide-viewport {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.drawing-canvas > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.chat-messages {
+  max-height: 320px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.word-cloud {
+  padding: 16px;
+  line-height: 1.8;
+}

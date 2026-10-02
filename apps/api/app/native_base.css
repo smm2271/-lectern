@@ -1,0 +1,5 @@
+html,body{margin:0!important;width:1920px!important;height:1080px!important;overflow:hidden!important}
+*{box-sizing:border-box}
+#slide{width:1920px!important;height:1080px!important;position:relative;overflow:hidden!important}
+body{font-family:'Noto Sans TC',sans-serif;font-size:40px;color:#162b24;background:white}
+button,input,textarea,select{font:inherit}
