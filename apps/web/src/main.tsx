@@ -1,0 +1,1228 @@
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createRoot } from "react-dom/client";
+import QRCode from "qrcode";
+import {
+  ClassroomClient,
+  navigate,
+  allowedPosition,
+  type PresentationState,
+  type PresentationManifest,
+  type SessionState,
+  type ToolView,
+} from "@lectern/presentation-core";
+import "./style.css";
+const sample: PresentationManifest = {
+  schemaVersion: 1,
+  id: "lectern-demo",
+  revision: "1",
+  slides: [
+    { id: "welcome", revealSteps: 2 },
+    { id: "interaction", revealSteps: 1 },
+    { id: "summary", revealSteps: 0 },
+  ],
+  capabilities: {
+    goto: true,
+    reveal: true,
+    audienceRender: true,
+    annotation: false,
+  },
+};
+const labels: Record<string, string> = {
+  INVALID_CREDENTIALS: "帳號或密碼不正確",
+  UNAUTHORIZED: "請先登入",
+  FORBIDDEN: "你沒有操作權限",
+  VERSION_CONFLICT: "狀態已更新，請確認目前畫面後再操作",
+  QUESTION_CLOSED: "作答已結束",
+  OFFLINE: "尚未連線，請稍後再試",
+  SESSION_ENDED: "這堂課已結束",
+  NOT_FOUND: "找不到課堂或資料",
+  NICKNAME_REQUIRED: "請填寫暱稱",
+  RATE_LIMITED: "操作太頻繁，請稍後再試",
+  OWN_VOTE: "不能對自己的問題投票",
+  CSRF_FAILED: "登入驗證已失效，請重新登入",
+};
+let csrf = "";
+async function api(path: string, body?: unknown) {
+  const r = await fetch("/api/v1" + path, {
+    credentials: "include",
+    method: body === undefined ? "GET" : "POST",
+    headers:
+      body === undefined
+        ? {}
+        : { "content-type": "application/json", "x-csrf-token": csrf },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await r.json();
+  if (!r.ok) throw Error(labels[data.code] ?? data.code ?? "請檢查輸入內容");
+  return data;
+}
+type Snapshot = {
+  state: SessionState;
+  title: string;
+  code: string | null;
+  manifest: PresentationManifest | null;
+  runs: any[];
+  role?: string;
+};
+function Alert({ error }: { error: string }) {
+  return error ? (
+    <div role="alert" className="alert">
+      {error}
+    </div>
+  ) : null;
+}
+function Badge({ online }: { online: boolean }) {
+  return (
+    <span className={"badge " + (online ? "green" : "")}>
+      {online ? "● 已連線" : "○ 正在連線"}
+    </span>
+  );
+}
+function useRoom(id: string) {
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [online, setOnline] = useState(false);
+  const [error, setError] = useState("");
+  const client = useRef<ClassroomClient | null>(null);
+  const version = useRef(-1);
+  useEffect(() => {
+    let disposed = false;
+    version.current = -1;
+    const c = new ClassroomClient(
+      async () => {
+        const t = await api(`/sessions/${id}/ws-tickets`, {});
+        return {
+          ticket: t.ticket,
+          url: `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${t.path}`,
+        };
+      },
+      (v) => {
+        if (!disposed) setOnline(v);
+      },
+    );
+    client.current = c;
+    const unsub = c.subscribe((e) => {
+      if (disposed) return;
+      if (e.type === "session.snapshot" && e.version >= version.current) {
+        version.current = e.version;
+        setSnap(e.payload);
+      }
+      if (e.type === "command.rejected") {
+        setError(labels[e.payload.code] ?? e.payload.code);
+        if (e.payload.snapshot) {
+          version.current = e.version;
+          setSnap(e.payload.snapshot);
+        }
+      }
+    });
+    api(`/sessions/${id}`)
+      .then((s) => {
+        if (disposed) return;
+        setSnap(s);
+        version.current = s.state.version;
+        void c.connect();
+      })
+      .catch((e) => setError(e.message));
+    return () => {
+      disposed = true;
+      unsub();
+      c.close();
+      client.current = null;
+    };
+  }, [id]);
+  const send = useCallback((type: string, payload: unknown = {}) => {
+    try {
+      setError("");
+      client.current?.command(
+        type,
+        payload,
+        type === "presentation.next" ||
+          type === "presentation.previous" ||
+          type === "response.submit" ||
+          type.startsWith("qa.submit") ||
+          type === "qa.vote"
+          ? undefined
+          : version.current,
+      );
+    } catch (e) {
+      setError(
+        (e as Error).message === "OFFLINE"
+          ? labels.OFFLINE
+          : (e as Error).message,
+      );
+    }
+  }, []);
+  return { snap, online, error, setError, send };
+}
+function Timer({ timer }: { timer: SessionState["timer"] }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(t);
+  }, []);
+  const left =
+    timer.status === "running" && timer.deadlineAt
+      ? Math.max(0, Date.parse(timer.deadlineAt) - now)
+      : timer.remainingMs;
+  return (
+    <div className="clock">
+      <strong>
+        {String(Math.floor(left / 60000)).padStart(2, "0")}:
+        {String(Math.floor(left / 1000) % 60).padStart(2, "0")}
+      </strong>
+      <span>
+        {
+          {
+            idle: "尚未開始",
+            running: "計時中",
+            paused: "已暫停",
+            finished: "時間到",
+          }[timer.status]
+        }
+      </span>
+    </div>
+  );
+}
+function Deck({
+  manifest,
+  position,
+}: {
+  manifest: PresentationManifest;
+  position: PresentationState;
+}) {
+  const index = manifest.slides.findIndex((s) => s.id === position.slideId);
+  return (
+    <section className="slide" aria-label={`第 ${index + 1} 頁`}>
+      <div className="slide-top">
+        LECTERN{" "}
+        <span>
+          {index + 1} / {manifest.slides.length}
+        </span>
+      </div>
+      {index === 0 ? (
+        <>
+          <p className="eyebrow">讓教學，自由移動</p>
+          <h1>
+            一個課堂。
+            <br />
+            所有畫面，同步。
+          </h1>
+          <p className={position.revealStep >= 1 ? "" : "concealed"}>
+            平板與簡報筆，控制同一份正式狀態。
+          </p>
+          <p className={position.revealStep >= 2 ? "" : "concealed"}>
+            學生中途加入，也能跟上現在的進度。
+          </p>
+        </>
+      ) : index === 1 ? (
+        <>
+          <p className="eyebrow">互動，由你決定</p>
+          <h1>提問、投票、計時。</h1>
+          <p>由講師選擇何時開始，讓工具回到教學情境。</p>
+          <div
+            className={
+              position.revealStep >= 1 ? "callout" : "callout concealed"
+            }
+          >
+            提供檢視 → 自行開啟　／　強制檢視 → 直接進入
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="eyebrow">已經準備好</p>
+          <h1>把想法帶進課堂。</h1>
+          <p>這份示例簡報使用共用導航契約，支持逐步顯示與跨裝置操作。</p>
+        </>
+      )}
+      <footer>
+        {position.slideId} · 步驟 {position.revealStep}
+      </footer>
+    </section>
+  );
+}
+function Login() {
+  const [username, setUsername] = useState("teacher");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <main className="login">
+      <div className="brand">
+        L<span>Lectern</span>
+      </div>
+      <h1>回到你的課堂。</h1>
+      <p>登入後，建立課堂或接續上次的教學。</p>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            await api("/auth/login", { username, password });
+            location.href = "/sessions";
+          } catch (e) {
+            setError((e as Error).message);
+          }
+        }}
+      >
+        <label>
+          帳號
+          <input
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </label>
+        <label>
+          密碼
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        <Alert error={error} />
+        <button className="primary">登入</button>
+      </form>
+      <a href="/join">我是學生，要加入課堂 →</a>
+    </main>
+  );
+}
+function Sessions() {
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [title, setTitle] = useState("我的課堂");
+  const [identityMode, setIdentity] = useState("anonymous");
+  const [withDeck, setWithDeck] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api("/sessions")
+      .then(setRooms)
+      .catch((e) => setError(e.message));
+  }, []);
+  return (
+    <main className="page">
+      <header className="topbar">
+        <div className="brand">
+          L<span>Lectern</span>
+        </div>
+        <button
+          onClick={async () => {
+            await api("/auth/logout", {});
+            location.href = "/";
+          }}
+        >
+          登出
+        </button>
+      </header>
+      <div className="page-title">
+        <p className="eyebrow">你的教學空間</p>
+        <h1>每一堂課，獨立保存。</h1>
+      </div>
+      <div className="grid">
+        <section className="card">
+          <h2>開始一堂課</h2>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                const r = await api("/sessions", {
+                  title,
+                  identityMode,
+                  manifest: withDeck ? sample : null,
+                });
+                location.href = `/sessions/${r.id}/host`;
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            <label>
+              課堂名稱
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              學生加入方式
+              <select
+                value={identityMode}
+                onChange={(e) => setIdentity(e.target.value)}
+              >
+                <option value="anonymous">匿名加入</option>
+                <option value="nickname">填寫暱稱</option>
+              </select>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={withDeck}
+                onChange={(e) => setWithDeck(e.target.checked)}
+              />
+              載入 React 示例簡報
+            </label>
+            <button className="primary">建立並開始</button>
+          </form>
+        </section>
+        <section>
+          <h2>最近的課堂</h2>
+          {rooms.length ? (
+            rooms.map((r) => (
+              <a
+                className="room-card"
+                key={r.id}
+                href={`/sessions/${r.id}/host`}
+              >
+                <div>
+                  <strong>{r.title}</strong>
+                  <p>
+                    {r.code} · {r.status === "ended" ? "已結束" : "進行中"}
+                  </p>
+                </div>
+                <span>→</span>
+              </a>
+            ))
+          ) : (
+            <div className="empty">你的第一堂課，從這裡開始。</div>
+          )}
+        </section>
+      </div>
+      <Alert error={error} />
+    </main>
+  );
+}
+function JoinPage({ code: initialCode = "" }: { code?: string }) {
+  const [code, setCode] = useState(initialCode);
+  const [lobby, setLobby] = useState<any>(null);
+  const [nickname, setNickname] = useState("");
+  const [error, setError] = useState("");
+  const lookup = async () => {
+    try {
+      setError("");
+      setLobby(await api("/join/" + encodeURIComponent(code)));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  useEffect(() => {
+    if (initialCode) void lookup();
+  }, []);
+  return (
+    <main className="login">
+      <div className="brand">
+        L<span>Lectern</span>
+      </div>
+      <h1>{lobby ? "準備加入。" : "一起進入課堂。"}</h1>
+      {!lobby ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void lookup();
+          }}
+        >
+          <label>
+            課堂代碼
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="例如 A1B2C3"
+              required
+              maxLength={10}
+            />
+          </label>
+          <button className="primary">查看課堂</button>
+        </form>
+      ) : (
+        <>
+          <h2>{lobby.title}</h2>
+          <p>講師目前：{lobby.presentation?.slideId ?? "課堂工具"}</p>
+          {lobby.identityMode === "nickname" && (
+            <label>
+              你的暱稱
+              <input
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                maxLength={40}
+              />
+            </label>
+          )}
+          {[
+            "follow",
+            ...(lobby.navigationPolicy !== "LOCKED" ? ["begin"] : []),
+          ].map((mode) => (
+            <button
+              className={mode === "follow" ? "primary" : ""}
+              key={mode}
+              onClick={async () => {
+                try {
+                  const r = await api("/join", { code, nickname });
+                  location.href = `/sessions/${r.id}/audience?mode=${mode}`;
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              {mode === "follow" ? "跟隨講師" : "從頭開始"}
+            </button>
+          ))}
+        </>
+      )}
+      <Alert error={error} />
+      <a href="/">教師登入 →</a>
+    </main>
+  );
+}
+function Poll({
+  run,
+  host,
+  send,
+}: {
+  run: any;
+  host: boolean;
+  send: (type: string, payload?: unknown) => void;
+}) {
+  return (
+    <section className="poll">
+      <span className="badge">
+        {run.status === "open"
+          ? "作答中"
+          : run.status === "closed"
+            ? "已結束"
+            : "準備中"}
+      </span>
+      <h2>{run.definition.prompt}</h2>
+      {run.definition.options.map((o: string, i: number) => (
+        <button
+          className={"option " + (run.myAnswer?.option === i ? "selected" : "")}
+          key={i}
+          disabled={host || run.status !== "open"}
+          onClick={() => send("response.submit", { runId: run.id, option: i })}
+        >
+          <span>{String.fromCharCode(65 + i)}</span>
+          {o}
+          {run.results && <b>{run.results.counts[i]} 票</b>}
+        </button>
+      ))}
+      {run.results && <p>共 {run.results.total} 人作答</p>}
+      {run.definition.correctAnswer !== undefined && (
+        <div className="callout">
+          正確答案：{run.definition.options[run.definition.correctAnswer]}
+          <p>{run.definition.explanation}</p>
+        </div>
+      )}
+      {host && (
+        <div className="row">
+          <button
+            onClick={() =>
+              send(
+                run.status === "draft" ? "question.open" : "question.close",
+                { runId: run.id },
+              )
+            }
+            disabled={run.status === "closed"}
+          >
+            {run.status === "draft" ? "開始作答" : "結束作答"}
+          </button>
+          {run.status === "closed" && run.visibility === "manual" && (
+            <button onClick={() => send("question.reveal", { runId: run.id })}>
+              公開結果
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+function QABoard({
+  id,
+  host,
+  send,
+  version,
+}: {
+  id: string;
+  host: boolean;
+  send: (type: string, payload?: unknown) => void;
+  version: number;
+}) {
+  const [boards, setBoards] = useState<any[]>([]);
+  const [text, setText] = useState("");
+  const [anonymous, setAnonymous] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api(`/sessions/${id}/qa`)
+      .then(setBoards)
+      .catch((e) => setError(e.message));
+  }, [id, version]);
+  return (
+    <section>
+      <h2>課堂問答</h2>
+      {!host && boards[0] && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send("qa.submit", { boardId: boards[0].id, text, anonymous });
+            setText("");
+          }}
+        >
+          <label>
+            你的問題
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={2000}
+              required
+            />
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={anonymous}
+              onChange={(e) => setAnonymous(e.target.checked)}
+            />
+            匿名顯示
+          </label>
+          <button className="primary">送出問題</button>
+        </form>
+      )}
+      {boards.map((b) => (
+        <div key={b.id}>
+          <h3>{b.title}</h3>
+          {b.questions.length ? (
+            b.questions.map((q: any) => (
+              <article
+                className={"question " + (q.highlighted ? "highlight" : "")}
+                key={q.id}
+              >
+                <p>{q.text}</p>
+                <small>
+                  {q.name ?? "匿名"} ·{" "}
+                  {q.status === "pending"
+                    ? "待審核"
+                    : q.status === "answered"
+                      ? "已回答"
+                      : "待回答"}
+                </small>
+                <div className="row">
+                  <button
+                    disabled={!host && q.mine}
+                    onClick={() =>
+                      send(host ? "qa.highlight" : "qa.vote", {
+                        questionId: q.id,
+                      })
+                    }
+                  >
+                    {host
+                      ? "突出顯示"
+                      : `${q.voted ? "已贊同" : "贊同"} · ${q.votes}`}
+                  </button>
+                  {host && (
+                    <>
+                      <button
+                        onClick={() =>
+                          send("qa.moderate", {
+                            questionId: q.id,
+                            status:
+                              q.status === "pending" ? "visible" : "answered",
+                          })
+                        }
+                      >
+                        {q.status === "pending" ? "核准" : "標為已回答"}
+                      </button>
+                      <button
+                        onClick={() =>
+                          send("qa.moderate", {
+                            questionId: q.id,
+                            status: "archived",
+                          })
+                        }
+                      >
+                        封存
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))
+          ) : (
+            <div className="empty">還沒有問題。先讓好奇心開口。</div>
+          )}
+        </div>
+      ))}
+      <Alert error={error} />
+    </section>
+  );
+}
+function Tool({
+  tool,
+  snap,
+  id,
+  host,
+  send,
+}: {
+  tool: ToolView;
+  snap: Snapshot;
+  id: string;
+  host: boolean;
+  send: (type: string, payload?: unknown) => void;
+}) {
+  if (tool.type === "timer") return <Timer timer={snap.state.timer} />;
+  if (tool.type === "question") {
+    const run = snap.runs.find((r) => r.id === tool.instanceId);
+    return run ? <Poll run={run} host={host} send={send} /> : <p>找不到題目</p>;
+  }
+  return (
+    <QABoard id={id} host={host} send={send} version={snap.state.version} />
+  );
+}
+function HostPage({ id, display = false }: { id: string; display?: boolean }) {
+  const { snap, online, error, setError, send } = useRoom(id);
+  const [duration, setDuration] = useState(5);
+  const [prompt, setPrompt] = useState("你現在的理解程度？");
+  const [options, setOptions] = useState("還在探索\n有點理解\n可以試試看");
+  const [visibility, setVisibility] = useState("live");
+  const [qr, setQR] = useState("");
+  const [boards, setBoards] = useState<any[]>([]);
+  useEffect(() => {
+    if (snap?.code)
+      void QRCode.toDataURL(`${location.origin}/join/${snap.code}`).then(setQR);
+  }, [snap?.code]);
+  useEffect(() => {
+    if (snap)
+      api(`/sessions/${id}/qa`)
+        .then(setBoards)
+        .catch((e) => setError(e.message));
+  }, [id, snap?.state.version]);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (
+        e.repeat ||
+        e.isComposing ||
+        (e.target as HTMLElement)?.closest(
+          "input,textarea,select,[contenteditable]",
+        )
+      )
+        return;
+      if (e.key === "PageDown" || e.key === "PageUp") {
+        e.preventDefault();
+        send(
+          e.key === "PageDown" ? "presentation.next" : "presentation.previous",
+        );
+      }
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [send]);
+  if (!snap)
+    return (
+      <main className="page">
+        <p>正在載入课堂…</p>
+        <Alert error={error} />
+      </main>
+    );
+  const state = snap.state;
+  const ended = state.status === "ended";
+  if (snap.role === "audience")
+    return <main className="page">此頁需要教師權限。</main>;
+  if (display)
+    return (
+      <main className="display">
+        {state.tools.forced ? (
+          <Tool
+            tool={state.tools.forced}
+            snap={snap}
+            id={id}
+            host
+            send={send}
+          />
+        ) : snap.manifest && state.presentation ? (
+          <Deck manifest={snap.manifest} position={state.presentation} />
+        ) : (
+          <Timer timer={state.timer} />
+        )}
+        <div className="display-status">
+          <Badge online={online} /> {snap.title}
+        </div>
+        <Alert error={error} />
+      </main>
+    );
+  return (
+    <main className="page">
+      <header className="topbar">
+        <a className="brand" href="/sessions">
+          L<span>Lectern</span>
+        </a>
+        <div className="row">
+          <Badge online={online} />
+          <a
+            className="button"
+            href={`/sessions/${id}/display`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            開啟投影
+          </a>
+        </div>
+      </header>
+      <div className="page-title">
+        <p className="eyebrow">教師控制台</p>
+        <h1>{snap.title}</h1>
+        {ended && <span className="badge">已結束 · 唯讀回顧</span>}
+      </div>
+      <Alert error={error} />
+      <div className="host-grid">
+        <section>
+          <div className="preview">
+            {snap.manifest && state.presentation ? (
+              <Deck manifest={snap.manifest} position={state.presentation} />
+            ) : (
+              <div className="empty">獨立課堂工具模式</div>
+            )}
+          </div>
+          <div className="row navigation">
+            <button
+              disabled={!online || ended || !snap.manifest}
+              onClick={() => send("presentation.previous")}
+            >
+              ← 上一步
+            </button>
+            <button
+              className="primary"
+              disabled={!online || ended || !snap.manifest}
+              onClick={() => send("presentation.next")}
+            >
+              下一步 →
+            </button>
+            <select
+              aria-label="跳到投影片"
+              disabled={!snap.manifest || ended}
+              value={state.presentation?.slideId ?? ""}
+              onChange={(e) =>
+                send("presentation.goto", { slideId: e.target.value })
+              }
+            >
+              {snap.manifest?.slides.map((s, i) => (
+                <option key={s.id} value={s.id}>
+                  第 {i + 1} 頁 · {s.id}
+                </option>
+              ))}
+            </select>
+          </div>
+          <section className="card">
+            <h2>學生瀏覽方式</h2>
+            <div className="segments">
+              {[
+                ["LOCKED", "強制跟隨"],
+                ["PROGRESSIVE", "依講師進度"],
+                ["FREE", "自由瀏覽"],
+              ].map(([key, name]) => (
+                <button
+                  className={state.navigationPolicy === key ? "active" : ""}
+                  disabled={ended}
+                  key={key}
+                  onClick={() =>
+                    send("presentation.set_policy", { policy: key })
+                  }
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="card">
+            <h2>投票</h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await api(`/sessions/${id}/questions`, {
+                    prompt,
+                    options: options.split("\n").filter(Boolean),
+                    visibility,
+                  });
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              <label>
+                問題
+                <input
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                選項，每行一個
+                <textarea
+                  value={options}
+                  onChange={(e) => setOptions(e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                結果公開方式
+                <select
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value)}
+                >
+                  <option value="live">即時公開</option>
+                  <option value="after_close">結束後公開</option>
+                  <option value="manual">由我手動公開</option>
+                  <option value="never">僅教師可見</option>
+                </select>
+              </label>
+              <button disabled={ended}>建立題目</button>
+            </form>
+            {snap.runs.map((run) => (
+              <div className="run" key={run.id}>
+                <Poll run={run} host send={send} />
+                <div className="row">
+                  <button
+                    disabled={ended}
+                    onClick={() =>
+                      send("tool.offer", {
+                        type: "question",
+                        instanceId: run.id,
+                      })
+                    }
+                  >
+                    提供檢視
+                  </button>
+                  <button
+                    disabled={ended}
+                    onClick={() =>
+                      send("tool.force", {
+                        type: "question",
+                        instanceId: run.id,
+                      })
+                    }
+                  >
+                    強制檢視
+                  </button>
+                  <button
+                    disabled={ended}
+                    onClick={() => send("tool.close", { instanceId: run.id })}
+                  >
+                    關閉檢視
+                  </button>
+                </div>
+              </div>
+            ))}
+          </section>
+          <section className="card">
+            <QABoard id={id} host send={send} version={state.version} />
+            {boards[0] && (
+              <div className="row">
+                <button
+                  disabled={ended}
+                  onClick={() =>
+                    send("tool.offer", { type: "qa", instanceId: boards[0].id })
+                  }
+                >
+                  提供問答檢視
+                </button>
+                <button
+                  disabled={ended}
+                  onClick={() =>
+                    send("tool.force", { type: "qa", instanceId: boards[0].id })
+                  }
+                >
+                  強制問答檢視
+                </button>
+                <button
+                  disabled={ended}
+                  onClick={() =>
+                    send("tool.close", { instanceId: boards[0].id })
+                  }
+                >
+                  關閉問答檢視
+                </button>
+              </div>
+            )}
+          </section>
+        </section>
+        <aside>
+          <section className="card join-card">
+            <h2>邀請學生加入</h2>
+            {qr && <img src={qr} alt="加入這堂課的 QR code" />}
+            <strong className="join-code">{snap.code}</strong>
+            <a href={`/join/${snap.code}`} target="_blank" rel="noreferrer">
+              開啟加入頁 →
+            </a>
+            <small>學生端請使用另一個瀏覽器或裝置。</small>
+          </section>
+          <section className="card">
+            <h2>同步計時器</h2>
+            <Timer timer={state.timer} />
+            <label>
+              分鐘
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={duration}
+                onChange={(e) => setDuration(Number(e.target.value))}
+              />
+            </label>
+            <div className="row">
+              <button
+                disabled={ended}
+                onClick={() =>
+                  send("timer.start", { durationMs: duration * 60000 })
+                }
+              >
+                開始
+              </button>
+              <button
+                disabled={
+                  ended || !["running", "paused"].includes(state.timer.status)
+                }
+                onClick={() =>
+                  send(
+                    state.timer.status === "running"
+                      ? "timer.pause"
+                      : "timer.resume",
+                  )
+                }
+              >
+                {state.timer.status === "paused" ? "繼續" : "暫停"}
+              </button>
+              <button disabled={ended} onClick={() => send("timer.reset")}>
+                重設
+              </button>
+            </div>
+            <div className="row">
+              <button
+                disabled={ended}
+                onClick={() =>
+                  send("tool.offer", { type: "timer", instanceId: "timer" })
+                }
+              >
+                提供
+              </button>
+              <button
+                disabled={ended}
+                onClick={() =>
+                  send("tool.force", { type: "timer", instanceId: "timer" })
+                }
+              >
+                強制
+              </button>
+              <button
+                disabled={ended}
+                onClick={() => send("tool.close", { instanceId: "timer" })}
+              >
+                關閉
+              </button>
+            </div>
+          </section>
+          <section className="card">
+            <button
+              className="danger"
+              disabled={ended}
+              onClick={() => {
+                if (confirm("結束後不再接受作答與控制。確定結束這堂課？"))
+                  send("session.end");
+              }}
+            >
+              結束課堂
+            </button>
+          </section>
+        </aside>
+      </div>
+    </main>
+  );
+}
+function AudiencePage({ id }: { id: string }) {
+  const { snap, online, error, send } = useRoom(id);
+  const [follow, setFollow] = useState(
+    new URLSearchParams(location.search).get("mode") !== "begin",
+  );
+  const [local, setLocal] = useState<PresentationState | null>(null);
+  const [opened, setOpened] = useState<ToolView | null>(null);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  useEffect(() => {
+    if (!snap?.manifest || !snap.state.presentation) return;
+    const state = snap.state;
+    if (state.navigationPolicy === "LOCKED") {
+      setFollow(true);
+      setLocal(state.presentation);
+    } else if (follow) setLocal(state.presentation);
+    else
+      setLocal((p) =>
+        allowedPosition(
+          snap.manifest!,
+          p ?? { slideId: snap.manifest!.slides[0].id, revealStep: 0 },
+          state.presentation!,
+          state.navigationPolicy,
+        ),
+      );
+  }, [snap, follow]);
+  if (!snap)
+    return (
+      <main className="page">
+        正在加入…
+        <Alert error={error} />
+      </main>
+    );
+  const pos = local ?? snap.state.presentation;
+  const navigateLocal = (type: "next" | "previous") => {
+    if (!snap.manifest || !pos || !snap.state.presentation) return;
+    setFollow(false);
+    setLocal(
+      allowedPosition(
+        snap.manifest,
+        navigate(snap.manifest, pos, { type }),
+        snap.state.presentation,
+        snap.state.navigationPolicy,
+      ),
+    );
+  };
+  const forced = snap.state.tools.forced;
+  const offered = snap.state.tools.offered.filter(
+    (t) => !dismissed.includes(t.instanceId),
+  );
+  const active =
+    forced ??
+    (opened &&
+    snap.state.tools.offered.find((t) => t.instanceId === opened.instanceId)
+      ? opened
+      : null);
+  return (
+    <main className="audience">
+      <header className="topbar">
+        <div>
+          <strong>{snap.title}</strong>
+          <span className="small">
+            {follow ? "跟隨講師" : "自行瀏覽"} ·{" "}
+            {snap.state.status === "ended" ? "已結束" : "課堂進行中"}
+          </span>
+        </div>
+        <Badge online={online} />
+      </header>
+      <Alert error={error} />
+      {active ? (
+        <section className={forced ? "forced-tool" : "floating-tool"}>
+          {!forced && (
+            <button
+              className="close"
+              aria-label="關閉工具"
+              onClick={() => setOpened(null)}
+            >
+              ×
+            </button>
+          )}
+          <Tool tool={active} snap={snap} id={id} host={false} send={send} />
+        </section>
+      ) : snap.manifest && pos ? (
+        <Deck manifest={snap.manifest} position={pos} />
+      ) : (
+        <div className="card">
+          <h1>你已加入課堂。</h1>
+          <p>工具開啟時，會在這裡通知你。</p>
+          <QABoard
+            id={id}
+            host={false}
+            send={send}
+            version={snap.state.version}
+          />
+        </div>
+      )}
+      {!forced && snap.manifest && (
+        <nav className="row audience-nav">
+          <button
+            disabled={snap.state.navigationPolicy === "LOCKED"}
+            onClick={() => navigateLocal("previous")}
+          >
+            ← 上一步
+          </button>
+          <button className="primary" onClick={() => setFollow(true)}>
+            回到講師目前位置
+          </button>
+          <button
+            disabled={snap.state.navigationPolicy === "LOCKED"}
+            onClick={() => navigateLocal("next")}
+          >
+            下一步 →
+          </button>
+        </nav>
+      )}
+      {!forced && offered.length > 0 && (
+        <div className="notifications">
+          {offered.map((t) => (
+            <div className="notice" key={t.instanceId}>
+              <span>
+                講師提供了
+                {t.type === "timer"
+                  ? "計時器"
+                  : t.type === "question"
+                    ? "投票"
+                    : "問答"}
+                檢視
+              </span>
+              <button onClick={() => setOpened(t)}>開啟</button>
+              <button
+                aria-label="收起通知"
+                onClick={() => setDismissed((a) => [...a, t.instanceId])}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button
+        className="qa-access"
+        onClick={() => {
+          const qa = snap.state.tools.offered.find((t) => t.type === "qa");
+          if (qa) setOpened(qa);
+          else location.hash = "questions";
+        }}
+      >
+        課堂問答
+      </button>
+      {!forced && (
+        <details id="questions">
+          <summary>查看課堂問答</summary>
+          <QABoard
+            id={id}
+            host={false}
+            send={send}
+            version={snap.state.version}
+          />
+        </details>
+      )}
+    </main>
+  );
+}
+function App() {
+  const [ready, setReady] = useState(false);
+  const [logged, setLogged] = useState(false);
+  useEffect(() => {
+    api("/auth/me")
+      .then((d) => {
+        csrf = d.csrf;
+        setLogged(true);
+      })
+      .catch(() => {})
+      .finally(() => setReady(true));
+  }, []);
+  if (!ready) return <main className="page">正在準備…</main>;
+  const path = location.pathname;
+  const match = path.match(/^\/sessions\/([^/]+)\/(host|display|audience)$/);
+  if (path.startsWith("/join"))
+    return <JoinPage code={path.split("/")[2] ?? ""} />;
+  if (match) {
+    if (match[2] === "audience") return <AudiencePage id={match[1]} />;
+    return logged ? (
+      <HostPage id={match[1]} display={match[2] === "display"} />
+    ) : (
+      <Login />
+    );
+  }
+  return logged ? <Sessions /> : <Login />;
+}
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
