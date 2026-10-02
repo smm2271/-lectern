@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+
+<html class="h-full bg-surface-parchment" lang="zh-TW"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lectern - 學生端同步視圖</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-dim": "#dcd9dc",
+            "secondary-fixed-dim": "#aac7ff",
+            "on-primary-fixed-variant": "#00458f",
+            "surface-container-low": "#f6f3f5",
+            "outline": "#717785",
+            "primary-container": "#0071e3",
+            "surface-dark-elevated": "#272729",
+            "on-primary-container": "#fcfbff",
+            "error-container": "#ffdad6",
+            "border-hairline-solid": "#e0e0e0",
+            "primary": "#0059b5",
+            "secondary": "#005cba",
+            "on-secondary-container": "#002d61",
+            "primary-fixed-dim": "#abc7ff",
+            "surface-parchment": "#f5f5f7",
+            "on-primary-fixed": "#001b3f",
+            "focus-blue": "#0071e3",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#f3f0f2",
+            "surface-white": "#ffffff",
+            "surface-container-highest": "#e4e2e4",
+            "tertiary-fixed": "#ffdbcb",
+            "text-muted": "#86868b",
+            "surface-tint": "#005cbb",
+            "outline-variant": "#c1c6d6",
+            "surface-container": "#f0edef",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed-variant": "#7a3000",
+            "tertiary-container": "#c25100",
+            "on-secondary": "#ffffff",
+            "background": "#fcf8fb",
+            "surface-variant": "#e4e2e4",
+            "on-surface": "#1b1b1d",
+            "secondary-container": "#5095fe",
+            "on-secondary-fixed-variant": "#00458e",
+            "surface-bright": "#fcf8fb",
+            "action-blue": "#0066cc",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#fffaf9",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#d7e2ff",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed": "#341000",
+            "surface-container-high": "#eae7ea",
+            "secondary-fixed": "#d7e3ff",
+            "surface-dark": "#1d1d1f",
+            "inverse-surface": "#303032",
+            "on-background": "#1b1b1d",
+            "tertiary": "#9b3f00",
+            "on-secondary-fixed": "#001b3e",
+            "on-surface-variant": "#414753",
+            "tertiary-fixed-dim": "#ffb693",
+            "surface": "#fcf8fb",
+            "surface-container-lowest": "#ffffff",
+            "border-hairline": "rgba(0, 0, 0, 0.08)",
+            "inverse-primary": "#abc7ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.25rem",
+            "space-md": "1rem",
+            "margin": "1rem",
+            "margin-desktop": "3rem",
+            "margin-tablet": "2rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "gutter-desktop": "2rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "display-hero-mobile": ["Inter"],
+            "body-default": ["Inter"],
+            "caption": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "display-hero": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["40px", {"lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+            "headline-md": ["28px", {"lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "600"}],
+            "body-sm": ["14px", {"lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400"}],
+            "display-hero-mobile": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+            "body-default": ["17px", {"lineHeight": "25px", "letterSpacing": "-0.005em", "fontWeight": "400"}],
+            "caption": ["11px", {"lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "400"}],
+            "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500"}],
+            "headline-lg-mobile": ["28px", {"lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "600"}],
+            "display-hero": ["56px", {"lineHeight": "64px", "letterSpacing": "-0.025em", "fontWeight": "700"}],
+            "headline-sm": ["21px", {"lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "body-lg": ["19px", {"lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "400"}],
+            "label-md": ["15px", {"lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "500"}]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="min-h-screen bg-surface-parchment text-on-surface antialiased flex flex-col font-body-default text-body-default selection:bg-focus-blue/15 selection:text-focus-blue">
+<!-- Apple Glass Minimal Header -->
+<header class="sticky top-0 z-50 w-full bg-surface-white/80 backdrop-blur-2xl border-b border-border-hairline transition-all duration-200">
+<div class="max-w-6xl mx-auto px-4 md:px-8 h-14 flex items-center justify-between">
+<!-- Left: Logo & Class Context -->
+<div class="flex items-center gap-3 md:gap-4">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-focus-blue shadow-sm"></span>
+<span class="font-headline-sm text-headline-sm tracking-tight text-on-surface font-semibold">Lectern</span>
+</div>
+<span class="text-outline-variant font-light">/</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-medium">我的課堂</span>
+<span class="hidden md:inline font-caption text-caption text-text-muted">跟隨講師 • 課堂進行中</span>
+</div>
+</div>
+<!-- Right: Sync Signal, Classroom Code & Student Profile -->
+<div class="flex items-center gap-3">
+<!-- Live Connection Chip -->
+<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-parchment border border-border-hairline text-on-surface">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+<span class="font-label-sm text-label-sm font-medium">已連線</span>
+</div>
+<span class="hidden lg:inline-flex items-center px-3 py-1 rounded-full bg-surface-parchment border border-border-hairline font-label-sm text-label-sm text-text-muted">
+          課堂代碼 829-104
+        </span>
+<!-- Fullscreen / Cast minimal tool -->
+<button class="w-8 h-8 rounded-full flex items-center justify-center text-text-muted hover:text-on-surface hover:bg-surface-parchment transition-colors" title="全螢幕專注模式">
+<span class="material-symbols-outlined text-[18px]">open_in_full</span>
+</button>
+<!-- Student Avatar -->
+<div class="w-8 h-8 rounded-full bg-focus-blue/10 border border-focus-blue/20 flex items-center justify-center text-focus-blue font-semibold text-xs shadow-sm">
+          YS
+        </div>
+</div>
+</div>
+</header>
+<!-- Main Viewport Canvas -->
+<main class="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-6 md:py-8 flex flex-col gap-6">
+<!-- Slide Presentation Stage (16:9 Display) -->
+<section class="relative w-full aspect-[16/9] min-h-[340px] md:min-h-[480px] lg:min-h-[540px] rounded-[22px] overflow-hidden bg-[#163328] shadow-[0_18px_50px_rgba(0,0,0,0.12)] border border-black/10 flex flex-col justify-between p-6 md:p-12 text-surface-white select-none transition-all">
+<!-- Slide Top Metadata -->
+<div class="flex items-center justify-between text-surface-white/70">
+<span class="tracking-[0.25em] font-label-sm text-label-sm text-surface-white/80 font-semibold uppercase">Lectern Stage</span>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 backdrop-blur-md font-caption text-caption text-white/90">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 講師同歩中
+          </span>
+<span class="font-label-sm text-label-sm font-medium tracking-widest text-surface-white/90">1 / 3</span>
+</div>
+</div>
+<!-- Slide Main Hero Core Content -->
+<div class="max-w-2xl py-4 space-y-3 md:space-y-4">
+<div class="inline-block px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-surface-white/80 font-label-sm text-label-sm tracking-wide">
+          讓教學，自由移動
+        </div>
+<h1 class="font-headline-lg text-headline-lg md:text-[52px] md:leading-[60px] text-surface-white font-bold tracking-tight">
+          一個課堂。<br/>
+          所有畫面，同步。
+        </h1>
+<p class="font-body-default text-body-default text-surface-white/75 max-w-lg pt-1 font-light">
+          專注於思維交鋒與深度解析，講師掌控幻燈節奏，隨行筆記與即時互動皆無縫流轉。
+        </p>
+</div>
+<!-- Slide Bottom Footer Details -->
+<div class="flex items-center justify-between text-surface-white/50 border-t border-white/10 pt-4">
+<div class="flex items-center gap-3 font-caption text-caption tracking-wide">
+<span class="text-surface-white/80">welcome</span>
+<span>•</span>
+<span>步驟 0</span>
+</div>
+<div class="flex items-center gap-2 font-caption text-caption text-surface-white/70">
+<span class="material-symbols-outlined text-[15px]">sensors</span>
+<span>極低延遲串流 24ms</span>
+</div>
+</div>
+</section>
+<!-- Presentation Control Pill Dock -->
+<div class="flex items-center justify-center gap-2.5 -mt-1">
+<button class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-surface-white border border-border-hairline text-text-muted hover:text-on-surface hover:bg-surface-white/90 shadow-sm active:scale-[0.98] transition-all font-label-md text-label-md">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+<span>上一頁</span>
+</button>
+<button class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-focus-blue text-on-primary shadow-sm hover:brightness-105 active:scale-[0.98] transition-all font-label-md text-label-md font-medium">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+<span>回到講師目前位置</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-surface-white border border-border-hairline text-on-surface hover:bg-surface-white/90 shadow-sm active:scale-[0.98] transition-all font-label-md text-label-md">
+<span>下一頁</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+<!-- Interaction Hub: Apple-Style Rounded Card -->
+<section class="w-full bg-surface-white rounded-[20px] p-6 md:p-8 border border-border-hairline shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-6">
+<!-- Section Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border-hairline gap-3">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-xl bg-focus-blue/10 flex items-center justify-center text-focus-blue">
+<span class="material-symbols-outlined text-[20px]">question_answer</span>
+</div>
+<div>
+<h2 class="font-headline-sm text-headline-sm font-semibold text-on-surface">課堂問答</h2>
+<p class="font-body-sm text-body-sm text-text-muted">提出問題或針對感興趣的話題點贊，講師將隨時釋疑</p>
+</div>
+</div>
+<div class="flex items-center gap-2 self-start sm:self-center">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-parchment font-caption text-caption text-on-surface-variant font-medium">
+            3 則問題在板上
+          </span>
+</div>
+</div>
+<!-- Question Input Form Box -->
+<div class="space-y-3">
+<label class="block font-label-md text-label-md font-medium text-on-surface" for="student-question">
+          你的問題
+        </label>
+<div class="relative rounded-2xl border border-border-hairline-solid focus-within:border-focus-blue focus-within:ring-2 focus-within:ring-focus-blue/20 bg-surface-white transition-all">
+<textarea class="w-full border-0 rounded-2xl p-4 text-on-surface placeholder:text-text-muted focus:ring-0 text-body-default font-body-default resize-none bg-transparent" id="student-question" placeholder="輸入你的問題... 先讓好奇心開口" rows="3"></textarea>
+<div class="flex items-center justify-between px-4 pb-3 pt-1 border-t border-border-hairline bg-surface-white/60 rounded-b-2xl">
+<!-- Anonymous Checkbox -->
+<label class="inline-flex items-center gap-2 cursor-pointer select-none">
+<input class="w-4 h-4 rounded text-focus-blue border-border-hairline-solid focus:ring-0 focus:ring-offset-0 transition-all" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface-variant">匿名標示</span>
+</label>
+<!-- Submit Button (Apple Pill) -->
+<button class="inline-flex items-center gap-1.5 px-6 py-2 rounded-full bg-focus-blue text-on-primary font-label-md text-label-md font-medium shadow-sm hover:brightness-105 active:scale-[0.98] transition-all">
+<span>送出問題</span>
+<span class="material-symbols-outlined text-[16px]">send</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Active QA Board -->
+<div class="pt-2 space-y-4">
+<div class="flex items-center justify-between">
+<h3 class="font-label-md text-label-md font-semibold text-on-surface flex items-center gap-2">
+<span>主要問答板</span>
+<span class="w-1.5 h-1.5 rounded-full bg-focus-blue"></span>
+</h3>
+<div class="flex items-center gap-1 text-caption text-caption text-text-muted">
+<span class="material-symbols-outlined text-[14px]">sort</span>
+<span>按熱度排序</span>
+</div>
+</div>
+<!-- Question Cards Group -->
+<div class="space-y-3">
+<!-- Question 1 (With Instructor Tag & High Votes) -->
+<div class="p-4 rounded-2xl bg-surface-parchment/60 hover:bg-surface-parchment border border-border-hairline flex items-start justify-between gap-4 transition-all">
+<div class="space-y-2 flex-1">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded-full bg-surface-white text-on-surface-variant border border-border-hairline font-caption text-caption font-medium">匿名學員</span>
+<span class="text-caption text-caption text-text-muted">3 分鐘前</span>
+<span class="px-2 py-0.5 rounded-full bg-focus-blue/10 text-focus-blue font-caption text-caption font-medium">講師已關注</span>
+</div>
+<p class="font-body-default text-body-default text-on-surface">
+                在多視窗模式下，畫面同步會依據不同網路頻寬動態調整解析度嗎？
+              </p>
+</div>
+<!-- Upvote Button Apple Chip -->
+<button class="flex flex-col items-center justify-center min-w-[54px] py-1.5 px-2 rounded-xl bg-surface-white border border-border-hairline hover:border-focus-blue/40 text-on-surface active:scale-[0.96] transition-all">
+<span class="material-symbols-outlined text-[18px] text-focus-blue">thumb_up</span>
+<span class="font-label-sm text-label-sm font-semibold text-on-surface mt-0.5">14</span>
+</button>
+</div>
+<!-- Question 2 -->
+<div class="p-4 rounded-2xl bg-surface-parchment/60 hover:bg-surface-parchment border border-border-hairline flex items-start justify-between gap-4 transition-all">
+<div class="space-y-2 flex-1">
+<div class="flex items-center gap-2">
+<div class="w-4 h-4 rounded-full bg-action-blue/20 flex items-center justify-center text-[10px] text-action-blue font-medium">L</div>
+<span class="font-caption text-caption font-medium text-on-surface">Lin (學員)</span>
+<span class="text-caption text-caption text-text-muted">8 分鐘前</span>
+</div>
+<p class="font-body-default text-body-default text-on-surface">
+                講師目前投影片第 3 頁提到的互動白板分享，稍後會有實作示範嗎？
+              </p>
+</div>
+<button class="flex flex-col items-center justify-center min-w-[54px] py-1.5 px-2 rounded-xl bg-surface-white border border-border-hairline hover:border-focus-blue/40 text-on-surface active:scale-[0.96] transition-all">
+<span class="material-symbols-outlined text-[18px] text-text-muted">thumb_up</span>
+<span class="font-label-sm text-label-sm font-semibold text-on-surface mt-0.5">6</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Clean Sub-Footer Status -->
+<footer class="w-full py-4 text-center text-text-muted border-t border-border-hairline mt-auto font-caption text-caption">
+<div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+<span>系統連線正常 • 雙向即時加密已啟用</span>
+</div>
+<div>
+<span>Lectern Educational OS © 2025</span>
+</div>
+</div>
+</footer>
+</body></html>

@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-Hant"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lectern 教師控制台 - 我的課堂</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-dim": "#dcd9dc",
+            "secondary-fixed-dim": "#aac7ff",
+            "on-primary-fixed-variant": "#00458f",
+            "surface-container-low": "#f6f3f5",
+            "outline": "#717785",
+            "primary-container": "#0071e3",
+            "surface-dark-elevated": "#272729",
+            "on-primary-container": "#fcfbff",
+            "error-container": "#ffdad6",
+            "border-hairline-solid": "#e0e0e0",
+            "primary": "#0059b5",
+            "secondary": "#005cba",
+            "on-secondary-container": "#002d61",
+            "primary-fixed-dim": "#abc7ff",
+            "surface-parchment": "#f5f5f7",
+            "on-primary-fixed": "#001b3f",
+            "focus-blue": "#0071e3",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#f3f0f2",
+            "surface-white": "#ffffff",
+            "surface-container-highest": "#e4e2e4",
+            "tertiary-fixed": "#ffdbcb",
+            "text-muted": "#86868b",
+            "surface-tint": "#005cbb",
+            "outline-variant": "#c1c6d6",
+            "surface-container": "#f0edef",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed-variant": "#7a3000",
+            "tertiary-container": "#c25100",
+            "on-secondary": "#ffffff",
+            "background": "#fcf8fb",
+            "surface-variant": "#e4e2e4",
+            "on-surface": "#1b1b1d",
+            "secondary-container": "#5095fe",
+            "on-secondary-fixed-variant": "#00458e",
+            "surface-bright": "#fcf8fb",
+            "action-blue": "#0066cc",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#fffaf9",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#d7e2ff",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed": "#341000",
+            "surface-container-high": "#eae7ea",
+            "secondary-fixed": "#d7e3ff",
+            "surface-dark": "#1d1d1f",
+            "inverse-surface": "#303032",
+            "on-background": "#1b1b1d",
+            "tertiary": "#9b3f00",
+            "on-secondary-fixed": "#001b3e",
+            "on-surface-variant": "#414753",
+            "tertiary-fixed-dim": "#ffb693",
+            "surface": "#fcf8fb",
+            "surface-container-lowest": "#ffffff",
+            "border-hairline": "rgba(0, 0, 0, 0.08)",
+            "inverse-primary": "#abc7ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "1.125rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.25rem",
+            "space-md": "1rem",
+            "margin": "1rem",
+            "margin-desktop": "3rem",
+            "margin-tablet": "2rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "gutter-desktop": "2rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "display-hero-mobile": ["Inter"],
+            "body-default": ["Inter"],
+            "caption": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "display-hero": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "display-hero-mobile": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-default": ["17px", { "lineHeight": "25px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+            "caption": ["11px", { "lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "400" }],
+            "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "display-hero": ["56px", { "lineHeight": "64px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "headline-sm": ["21px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-lg": ["19px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "400" }],
+            "label-md": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "500" }]
+          }
+        },
+      },
+    }
+  </script>
+</head>
+<body class="bg-surface-parchment text-on-surface antialiased font-body-default min-h-screen selection:bg-focus-blue/15 selection:text-focus-blue">
+<!-- TopNavBar (Shared Component JSON anchor) -->
+<header class="docked full-width top-0 sticky z-50 bg-surface-white/80 dark:bg-surface-dark/80 backdrop-blur-xl border-b border-border-hairline dark:border-white/10 shadow-sm backdrop-blur-2xl">
+<div class="flex justify-between items-center w-full px-6 md:px-12 h-14">
+<div class="flex items-center gap-8">
+<a class="flex items-center gap-2 group" href="#">
+<div class="w-7 h-7 rounded-lg bg-surface-dark flex items-center justify-center text-surface-white">
+<span class="text-label-md font-label-md font-bold">L</span>
+</div>
+<span class="text-headline-sm font-headline-sm font-semibold tracking-tight text-on-surface dark:text-inverse-on-surface">Lectern</span>
+</a>
+<nav class="hidden md:flex items-center gap-6">
+<a class="text-focus-blue dark:text-secondary-fixed-dim font-medium text-label-md font-label-md" href="#">課堂大廳</a>
+<a class="text-text-muted dark:text-outline hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors text-label-md font-label-md" href="#">課程講義</a>
+<a class="text-text-muted dark:text-outline hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors text-label-md font-label-md" href="#">錄影回放</a>
+<a class="text-text-muted dark:text-outline hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors text-label-md font-label-md" href="#">互動數據</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<!-- Live connection indicator pill -->
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 text-label-sm font-label-sm border border-emerald-500/20">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+<span>已連線</span>
+</div>
+<!-- Trailing secondary action (room code / session) -->
+<span class="hidden sm:inline-block px-3 py-1 rounded-full bg-surface-parchment text-text-muted text-label-sm font-label-sm border border-border-hairline-solid">課堂代碼 829-104</span>
+<button class="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-parchment hover:bg-surface-container transition-all text-on-surface text-label-sm font-label-sm border border-border-hairline-solid active:scale-[0.98]">
+<span class="material-symbols-outlined text-[16px]">cast</span>
+<span>開啟投影</span>
+</button>
+<button class="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-parchment hover:bg-surface-container transition-all text-on-surface text-label-sm font-label-sm border border-border-hairline-solid active:scale-[0.98]">
+<span class="material-symbols-outlined text-[16px]">code</span>
+<span>SDK 示例</span>
+</button>
+<button class="px-3.5 py-1.5 rounded-full bg-focus-blue text-on-primary text-label-sm font-label-sm hover:bg-action-blue transition-all active:scale-[0.98]">
+          結束同步
+        </button>
+<div class="h-5 w-[1px] bg-border-hairline-solid mx-1"></div>
+<div class="flex items-center gap-1">
+<button class="p-1.5 rounded-full text-text-muted hover:text-on-surface hover:bg-surface-parchment transition-all" title="設備感知">
+<span class="material-symbols-outlined text-[20px]">sensors</span>
+</button>
+<button class="p-1.5 rounded-full text-text-muted hover:text-on-surface hover:bg-surface-parchment transition-all" title="設定">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-surface-container-high border border-border-hairline-solid flex items-center justify-center text-text-muted ml-1 overflow-hidden" title="講師頭像">
+<span class="material-symbols-outlined text-[22px]">account_circle</span>
+</div>
+</div>
+</div>
+</div>
+</header>
+<!-- Sub-header / Breadcrumb Bar -->
+<div class="w-full bg-surface-white/60 backdrop-blur-md border-b border-border-hairline">
+<div class="max-w-[1400px] mx-auto px-6 md:px-12 py-3.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="text-caption font-caption tracking-wider text-text-muted font-medium uppercase">教師控制台</span>
+<span class="text-outline-variant text-[12px]">/</span>
+<h1 class="text-headline-sm font-headline-sm text-on-surface">我的課堂</h1>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-focus-blue/10 text-focus-blue text-caption font-caption font-medium">即時互動進行中</span>
+</div>
+<div class="flex items-center gap-2 text-label-sm font-label-sm text-text-muted">
+<span class="material-symbols-outlined text-[16px] text-focus-blue">group</span>
+<span>連線學員 42 人</span>
+</div>
+</div>
+</div>
+<!-- Main Content Layout (12-column Grid) -->
+<main class="max-w-[1400px] mx-auto px-6 md:px-12 py-8">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+<!-- LEFT COLUMN: Stage, Slide, Nav Controls, Interaction Deck (8 cols) -->
+<section class="lg:col-span-8 flex flex-col gap-6">
+<!-- Presentation Stage Card (Apple 16:9 Presentation Canvas) -->
+<div class="bg-surface-white rounded-2xl border border-border-hairline p-5 shadow-sm">
+<!-- Slide Display Canvas -->
+<div class="relative w-full aspect-[16/9] rounded-xl overflow-hidden bg-[#162a22] text-[#fcf8fb] flex flex-col justify-between p-8 md:p-12 select-none shadow-inner border border-white/10">
+<!-- Slide Top Bar -->
+<div class="flex items-center justify-between z-10">
+<span class="text-[12px] tracking-[0.25em] font-semibold text-emerald-200/70 uppercase">LECTERN</span>
+<div class="px-2.5 py-1 rounded-md bg-white/10 backdrop-blur-md text-[13px] font-mono tracking-wider text-emerald-100">
+                1 / 3
+              </div>
+</div>
+<!-- Slide Core Typography Content -->
+<div class="max-w-xl z-10 space-y-4 my-auto">
+<p class="text-label-md font-label-md text-emerald-300 font-medium tracking-wide">
+                讓教學，自由移動
+              </p>
+<h2 class="text-headline-lg font-headline-lg text-white font-semibold leading-tight tracking-tight">
+                一個課堂。<br/>所有畫面，同步。
+              </h2>
+</div>
+<!-- Slide Footer info -->
+<div class="flex items-center justify-between text-caption font-caption text-emerald-200/50 z-10">
+<span>welcome • 步驟 0</span>
+<span class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                講師同步模式中
+              </span>
+</div>
+<!-- Subtle background ambient grid overlay -->
+<div class="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#4ade80_1px,transparent_1px)] [background-size:24px_24px]"></div>
+</div>
+<!-- Slide Controls Dock -->
+<div class="mt-5 flex flex-wrap items-center justify-between gap-4 pt-2">
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-parchment hover:bg-surface-container text-on-surface text-label-md font-label-md border border-border-hairline-solid transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+<span>上一步</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-focus-blue hover:bg-action-blue text-on-primary text-label-md font-label-md transition-all active:scale-[0.98] shadow-sm">
+<span>下一步</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-label-sm font-label-sm text-text-muted">當前幻燈片：</span>
+<div class="relative">
+<select class="appearance-none bg-surface-parchment hover:bg-surface-container border border-border-hairline-solid rounded-full px-4 py-1.5 pr-8 text-label-md font-label-md text-on-surface font-medium focus:ring-2 focus:ring-focus-blue/30 focus:border-focus-blue cursor-pointer">
+<option selected="">第 1 頁 • welcome</option>
+<option>第 2 頁 • 架構介紹與核心原理</option>
+<option>第 3 頁 • 即時協作實機演示</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[18px] text-text-muted">expand_more</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Student Browsing Mode Selector Card -->
+<div class="bg-surface-white rounded-2xl border border-border-hairline p-6 shadow-sm">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface font-semibold">學生瀏覽方式</h3>
+<p class="text-body-sm font-body-sm text-text-muted mt-0.5">控制所有已連線裝置的畫面鎖定與跟隨權限</p>
+</div>
+<span class="material-symbols-outlined text-text-muted">devices</span>
+</div>
+<!-- Apple-Style Segmented Pill Switcher -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-surface-parchment p-1.5 rounded-full border border-border-hairline-solid">
+<button class="flex items-center justify-center gap-2 py-2 px-4 rounded-full bg-surface-white text-focus-blue font-medium text-label-md font-label-md shadow-sm border border-black/5 transition-all">
+<span class="w-2 h-2 rounded-full bg-focus-blue"></span>
+<span>強制跟隨</span>
+</button>
+<button class="flex items-center justify-center gap-2 py-2 px-4 rounded-full text-on-surface-variant hover:text-on-surface text-label-md font-label-md transition-all">
+<span>依講師進度</span>
+</button>
+<button class="flex items-center justify-center gap-2 py-2 px-4 rounded-full text-on-surface-variant hover:text-on-surface text-label-md font-label-md transition-all">
+<span>自由瀏覽</span>
+</button>
+</div>
+</div>
+<!-- Interactive Voting & Poll Creation Card -->
+<div class="bg-surface-white rounded-2xl border border-border-hairline p-6 shadow-sm">
+<div class="flex items-center justify-between mb-4 pb-2 border-b border-border-hairline">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-focus-blue">how_to_vote</span>
+<h3 class="text-headline-sm font-headline-sm text-on-surface font-semibold">發起即時投票</h3>
+</div>
+<span class="text-caption font-caption text-text-muted">發布後將同步推播至全體裝置</span>
+</div>
+<div class="space-y-4">
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1.5 font-medium">問題題目</label>
+<input class="w-full px-4 py-2.5 rounded-xl border border-border-hairline-solid bg-surface-parchment/60 focus:bg-surface-white focus:border-focus-blue focus:ring-2 focus:ring-focus-blue/20 text-on-surface text-body-default transition-all" placeholder="請輸入問題內容..." type="text" value="你現在對模組化教學系統的理解程度？"/>
+</div>
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1.5 font-medium">選項內容（每行一個）</label>
+<textarea class="w-full px-4 py-2.5 rounded-xl border border-border-hairline-solid bg-surface-parchment/60 focus:bg-surface-white focus:border-focus-blue focus:ring-2 focus:ring-focus-blue/20 text-on-surface text-body-default transition-all" rows="3">還在探索觀念
+已經能夠理解原理
+完全熟悉，可以開始動手試看</textarea>
+</div>
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+<div class="flex items-center gap-3">
+<span class="text-label-sm font-label-sm text-text-muted">結果公開方式：</span>
+<select class="bg-surface-parchment border border-border-hairline-solid rounded-lg px-3 py-1.5 text-label-sm font-label-sm text-on-surface focus:ring-2 focus:ring-focus-blue/20 cursor-pointer">
+<option selected="">即時公開結果</option>
+<option>講師手動公布</option>
+<option>投票結束後公布</option>
+</select>
+</div>
+<button class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-focus-blue hover:bg-action-blue text-on-primary font-medium text-label-md font-label-md transition-all active:scale-[0.98] shadow-sm">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+<span>建立題目並開始投票</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Live Q&A Section -->
+<div class="bg-surface-white rounded-2xl border border-border-hairline p-6 shadow-sm">
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-focus-blue">question_answer</span>
+<h3 class="text-headline-sm font-headline-sm text-on-surface font-semibold">課堂即時問答板</h3>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-container text-on-surface text-label-sm font-label-sm border border-border-hairline-solid transition-all">
+                新增問答板
+              </button>
+<button class="px-3 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-container text-on-surface text-label-sm font-label-sm border border-border-hairline-solid transition-all">
+                審核模式：關閉
+              </button>
+</div>
+</div>
+<!-- Empty State Container with Apple Clean Touch -->
+<div class="border border-dashed border-border-hairline-solid rounded-xl py-12 px-6 flex flex-col items-center justify-center text-center bg-surface-parchment/40">
+<div class="w-12 h-12 rounded-full bg-surface-white flex items-center justify-center text-text-muted mb-3 shadow-xs">
+<span class="material-symbols-outlined text-[24px]">chat_bubble_outline</span>
+</div>
+<p class="text-body-default font-body-default text-text-muted font-medium">還沒有問題。先讓好奇心開口。</p>
+<p class="text-caption font-caption text-text-muted/80 mt-1">學員在裝置上提出的問題將會即時同步出現在此處</p>
+</div>
+<div class="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 border-t border-border-hairline">
+<button class="px-3.5 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-container text-text-muted hover:text-on-surface text-label-sm font-label-sm border border-border-hairline-solid transition-all">
+              提供問答檢視
+            </button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-container text-text-muted hover:text-on-surface text-label-sm font-label-sm border border-border-hairline-solid transition-all">
+              強制開啟檢視
+            </button>
+<button class="px-3.5 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-container text-text-muted hover:text-on-surface text-label-sm font-label-sm border border-border-hairline-solid transition-all">
+              關閉問答檢視
+            </button>
+</div>
+</div>
+</section>
+<!-- RIGHT COLUMN: Utilities, QR Joining, Timer, Quick Actions (4 cols) -->
+<aside class="lg:col-span-4 flex flex-col gap-6">
+<!-- Card 1: Invite Students / Join Code -->
+<div class="bg-surface-white rounded-2xl border border-border-hairline p-6 shadow-sm flex flex-col items-center text-center">
+<div class="w-full flex items-center justify-between mb-4 pb-2 border-b border-border-hairline text-left">
+<h3 class="text-headline-sm font-headline-sm text-on-surface font-semibold">邀請學生加入</h3>
+<span class="material-symbols-outlined text-focus-blue">qr_code_2</span>
+</div>
+<!-- Clean QR Code Visual Box -->
+<div class="p-3 bg-surface-white rounded-2xl border border-border-hairline-solid shadow-xs mb-4">
+<!-- Authentic High-Contrast QR Pattern Placeholder with Apple minimal stylization -->
+<svg class="w-44 h-44 text-surface-dark" fill="currentColor" viewbox="0 0 100 100">
+<!-- Corner Anchor 1 -->
+<rect fill="currentColor" height="24" rx="4" width="24" x="10" y="10"></rect>
+<rect fill="white" height="16" rx="2" width="16" x="14" y="14"></rect>
+<rect fill="currentColor" height="8" rx="1" width="8" x="18" y="18"></rect>
+<!-- Corner Anchor 2 -->
+<rect fill="currentColor" height="24" rx="4" width="24" x="66" y="10"></rect>
+<rect fill="white" height="16" rx="2" width="16" x="70" y="14"></rect>
+<rect fill="currentColor" height="8" rx="1" width="8" x="74" y="18"></rect>
+<!-- Corner Anchor 3 -->
+<rect fill="currentColor" height="24" rx="4" width="24" x="10" y="66"></rect>
+<rect fill="white" height="16" rx="2" width="16" x="14" y="70"></rect>
+<rect fill="currentColor" height="8" rx="1" width="8" x="18" y="74"></rect>
+<!-- Center Decorative Matrix -->
+<rect height="6" rx="1" width="6" x="42" y="12"></rect>
+<rect height="6" rx="1" width="6" x="52" y="12"></rect>
+<rect height="6" rx="1" width="6" x="42" y="22"></rect>
+<rect height="6" rx="1" width="6" x="52" y="30"></rect>
+<rect fill="#0071e3" height="16" rx="3" width="16" x="42" y="42"></rect>
+<rect height="6" rx="1" width="6" x="12" y="42"></rect>
+<rect height="6" rx="1" width="6" x="22" y="42"></rect>
+<rect height="6" rx="1" width="6" x="30" y="52"></rect>
+<rect height="6" rx="1" width="8" x="66" y="42"></rect>
+<rect height="6" rx="1" width="8" x="78" y="42"></rect>
+<rect height="12" rx="1" width="6" x="66" y="52"></rect>
+<rect height="6" rx="1" width="10" x="76" y="52"></rect>
+<rect height="10" rx="1" width="6" x="42" y="66"></rect>
+<rect height="6" rx="1" width="6" x="52" y="66"></rect>
+<rect height="8" rx="1" width="8" x="66" y="72"></rect>
+<rect height="8" rx="1" width="8" x="78" y="72"></rect>
+<rect height="6" rx="1" width="16" x="42" y="80"></rect>
+</svg>
+</div>
+<!-- Room Code with Large Letterspacing -->
+<div class="mb-2">
+<span class="text-caption font-caption text-text-muted uppercase tracking-wider">課堂邀請代碼</span>
+<div class="text-[36px] font-bold font-mono tracking-[0.2em] text-on-surface mt-0.5">
+              E66744
+            </div>
+</div>
+<!-- Join link action -->
+<a class="inline-flex items-center gap-1.5 text-action-blue hover:text-focus-blue font-medium text-label-md font-label-md transition-colors group" href="#">
+<span>開啟加入頁</span>
+<span class="material-symbols-outlined text-[18px] group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+</a>
+<p class="text-caption font-caption text-text-muted mt-3">
+            學生端請使用另一個瀏覽器或行動裝置掃描加入。
+          </p>
+</div>
+<!-- Card 2: Synchronous Class Timer -->
+<div class="bg-surface-white rounded-2xl border border-border-hairline p-6 shadow-sm">
+<div class="flex items-center justify-between mb-4 pb-2 border-b border-border-hairline">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-focus-blue">timer</span>
+<h3 class="text-headline-sm font-headline-sm text-on-surface font-semibold">同步計時器</h3>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-parchment text-text-muted text-caption font-caption">互動計時</span>
+</div>
+<!-- Digital Clock Display -->
+<div class="py-4 text-center">
+<div class="text-[52px] font-bold font-mono tracking-tight text-on-surface leading-none select-none" id="timer-display">
+              00:00
+            </div>
+<p class="text-caption font-caption text-text-muted mt-2">尚未開始倒數</p>
+</div>
+<!-- Minute Duration Preset -->
+<div class="mt-2 mb-4">
+<label class="block text-caption font-caption text-text-muted mb-1 font-medium">設定分鐘數</label>
+<div class="relative">
+<input class="w-full px-4 py-2 rounded-xl border border-border-hairline-solid bg-surface-parchment text-on-surface font-medium text-label-md font-label-md focus:bg-surface-white focus:border-focus-blue focus:ring-2 focus:ring-focus-blue/20" max="60" min="1" type="number" value="5"/>
+<span class="absolute right-3 top-1/2 -translate-y-1/2 text-caption font-caption text-text-muted">MIN</span>
+</div>
+</div>
+<!-- Control Action Triggers -->
+<div class="grid grid-cols-3 gap-2 mb-2.5">
+<button class="py-2 px-3 rounded-full bg-surface-parchment hover:bg-surface-container text-on-surface text-label-sm font-label-sm font-medium border border-border-hairline-solid transition-all active:scale-[0.98]">
+              開始
+            </button>
+<button class="py-2 px-3 rounded-full bg-surface-parchment hover:bg-surface-container text-on-surface text-label-sm font-label-sm font-medium border border-border-hairline-solid transition-all active:scale-[0.98]">
+              暫停
+            </button>
+<button class="py-2 px-3 rounded-full bg-surface-parchment hover:bg-surface-container text-on-surface text-label-sm font-label-sm font-medium border border-border-hairline-solid transition-all active:scale-[0.98]">
+              重設
+            </button>
+</div>
+<div class="grid grid-cols-3 gap-2">
+<button class="py-1.5 px-2 rounded-lg bg-surface-parchment/60 hover:bg-surface-parchment text-text-muted hover:text-on-surface text-caption font-caption transition-all border border-border-hairline">
+              提供學員
+            </button>
+<button class="py-1.5 px-2 rounded-lg bg-surface-parchment/60 hover:bg-surface-parchment text-text-muted hover:text-on-surface text-caption font-caption transition-all border border-border-hairline">
+              強制彈出
+            </button>
+<button class="py-1.5 px-2 rounded-lg bg-surface-parchment/60 hover:bg-surface-parchment text-text-muted hover:text-on-surface text-caption font-caption transition-all border border-border-hairline">
+              關閉視窗
+            </button>
+</div>
+</div>
+<!-- Card 3: Session Actions / End Class -->
+<div class="bg-surface-white rounded-2xl border border-border-hairline p-5 shadow-sm space-y-3">
+<div class="flex items-center justify-between text-caption font-caption text-text-muted">
+<span>課堂安全與管理</span>
+<span class="inline-flex items-center gap-1 text-emerald-600">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              服務運作正常
+            </span>
+</div>
+<button class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-error hover:bg-error-container/50 border border-error/20 text-label-md font-label-md font-medium transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+<span>結束課堂</span>
+</button>
+</div>
+<!-- Instructor Floating Fast-dock (Apple signature utility) -->
+<div class="bg-surface-white/90 backdrop-blur-xl rounded-2xl border border-border-hairline p-4 shadow-sm">
+<span class="text-caption font-caption text-text-muted font-medium mb-3 block uppercase tracking-wider">快速講台工具</span>
+<div class="grid grid-cols-4 gap-2 text-center">
+<button class="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-parchment transition-all group">
+<div class="w-10 h-10 rounded-full bg-focus-blue/10 text-focus-blue flex items-center justify-center group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[20px]">draw</span>
+</div>
+<span class="text-caption font-caption text-on-surface">白板批註</span>
+</button>
+<button class="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-parchment transition-all group">
+<div class="w-10 h-10 rounded-full bg-focus-blue/10 text-focus-blue flex items-center justify-center group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[20px]">screen_share</span>
+</div>
+<span class="text-caption font-caption text-on-surface">螢幕分享</span>
+</button>
+<button class="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-parchment transition-all group">
+<div class="w-10 h-10 rounded-full bg-focus-blue/10 text-focus-blue flex items-center justify-center group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[20px]">mic</span>
+</div>
+<span class="text-caption font-caption text-on-surface">音訊廣播</span>
+</button>
+<button class="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-parchment transition-all group">
+<div class="w-10 h-10 rounded-full bg-focus-blue/10 text-focus-blue flex items-center justify-center group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[20px]">forum</span>
+</div>
+<span class="text-caption font-caption text-on-surface">學員廣播</span>
+</button>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- Interactive script for basic Apple-style fluidity -->
+<script>
+    // Smooth interaction feedback and simple timer mock
+    let seconds = 0;
+    let timerInterval = null;
+    const timerDisplay = document.getElementById('timer-display');
+
+    function formatTime(s) {
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // Connect simple click behavior on buttons
+    document.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const text = btn.innerText.trim();
+        if (text === '開始' && !timerInterval) {
+          timerInterval = setInterval(() => {
+            seconds++;
+            if (timerDisplay) timerDisplay.innerText = formatTime(seconds);
+          }, 1000);
+        } else if (text === '暫停' && timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        } else if (text === '重設') {
+          if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+          }
+          seconds = 0;
+          if (timerDisplay) timerDisplay.innerText = "00:00";
+        }
+      });
+    });
+  </script>
+</body></html>

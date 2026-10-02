@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+
+<html class="h-full bg-surface-parchment" lang="zh-TW"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lectern - 課堂互動與即時問答中心</title>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Inter & SF Pro display font pairing -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-dim": "#dcd9dc",
+            "secondary-fixed-dim": "#aac7ff",
+            "on-primary-fixed-variant": "#00458f",
+            "surface-container-low": "#f6f3f5",
+            "outline": "#717785",
+            "primary-container": "#0071e3",
+            "surface-dark-elevated": "#272729",
+            "on-primary-container": "#fcfbff",
+            "error-container": "#ffdad6",
+            "border-hairline-solid": "#e0e0e0",
+            "primary": "#0059b5",
+            "secondary": "#005cba",
+            "on-secondary-container": "#002d61",
+            "primary-fixed-dim": "#abc7ff",
+            "surface-parchment": "#f5f5f7",
+            "on-primary-fixed": "#001b3f",
+            "focus-blue": "#0071e3",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#f3f0f2",
+            "surface-white": "#ffffff",
+            "surface-container-highest": "#e4e2e4",
+            "tertiary-fixed": "#ffdbcb",
+            "text-muted": "#86868b",
+            "surface-tint": "#005cbb",
+            "outline-variant": "#c1c6d6",
+            "surface-container": "#f0edef",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed-variant": "#7a3000",
+            "tertiary-container": "#c25100",
+            "on-secondary": "#ffffff",
+            "background": "#fcf8fb",
+            "surface-variant": "#e4e2e4",
+            "on-surface": "#1b1b1d",
+            "secondary-container": "#5095fe",
+            "on-secondary-fixed-variant": "#00458e",
+            "surface-bright": "#fcf8fb",
+            "action-blue": "#0066cc",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#fffaf9",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#d7e2ff",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed": "#341000",
+            "surface-container-high": "#eae7ea",
+            "secondary-fixed": "#d7e3ff",
+            "surface-dark": "#1d1d1f",
+            "inverse-surface": "#303032",
+            "on-background": "#1b1b1d",
+            "tertiary": "#9b3f00",
+            "on-secondary-fixed": "#001b3e",
+            "on-surface-variant": "#414753",
+            "tertiary-fixed-dim": "#ffb693",
+            "surface": "#fcf8fb",
+            "surface-container-lowest": "#ffffff",
+            "border-hairline": "rgba(0, 0, 0, 0.08)",
+            "inverse-primary": "#abc7ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.25rem",
+            "space-md": "1rem",
+            "margin": "1rem",
+            "margin-desktop": "3rem",
+            "margin-tablet": "2rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "gutter-desktop": "2rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "display-hero-mobile": ["Inter"],
+            "body-default": ["Inter"],
+            "caption": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "display-hero": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["40px", {"lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+            "headline-md": ["28px", {"lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "600"}],
+            "body-sm": ["14px", {"lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400"}],
+            "display-hero-mobile": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+            "body-default": ["17px", {"lineHeight": "25px", "letterSpacing": "-0.005em", "fontWeight": "400"}],
+            "caption": ["11px", {"lineHeight": "14px", "letterSpacing": "0.01em", "fontWeight": "400"}],
+            "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500"}],
+            "headline-lg-mobile": ["28px", {"lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "600"}],
+            "display-hero": ["56px", {"lineHeight": "64px", "letterSpacing": "-0.025em", "fontWeight": "700"}],
+            "headline-sm": ["21px", {"lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "body-lg": ["19px", {"lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "400"}],
+            "label-md": ["15px", {"lineHeight": "20px", "letterSpacing": "-0.005em", "fontWeight": "500"}]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.12);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="h-full bg-surface-parchment text-on-surface antialiased flex flex-col font-body-default text-body-default overflow-x-hidden selection:bg-focus-blue/15 selection:text-focus-blue">
+<!-- ================= TOP APP BAR (Shared Components: TopNavBar) ================= -->
+<header class="bg-surface-white/80 dark:bg-surface-dark/80 backdrop-blur-xl docked full-width top-0 sticky z-50 border-b border-border-hairline dark:border-white/10 shadow-sm backdrop-blur-2xl">
+<div class="flex justify-between items-center w-full px-6 md:px-12 h-14">
+<!-- Left Anchor & Brand -->
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-3">
+<span class="text-headline-sm font-headline-sm font-semibold tracking-tight text-on-surface dark:text-inverse-on-surface">Lectern</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            即時同步中
+          </span>
+</div>
+<!-- Navigation Tabs -->
+<nav class="hidden md:flex items-center gap-1 ml-4">
+<a class="px-3.5 py-1.5 rounded-full font-label-md text-label-md text-text-muted dark:text-outline hover:text-on-surface dark:hover:text-inverse-on-surface hover:bg-surface-parchment dark:hover:bg-surface-dark-elevated transition-all duration-150" href="#">課堂大廳</a>
+<a class="px-3.5 py-1.5 rounded-full font-label-md text-label-md text-text-muted dark:text-outline hover:text-on-surface dark:hover:text-inverse-on-surface hover:bg-surface-parchment dark:hover:bg-surface-dark-elevated transition-all duration-150" href="#">課程講義</a>
+<a class="px-3.5 py-1.5 rounded-full font-label-md text-label-md text-text-muted dark:text-outline hover:text-on-surface dark:hover:text-inverse-on-surface hover:bg-surface-parchment dark:hover:bg-surface-dark-elevated transition-all duration-150" href="#">錄影回放</a>
+<a class="px-3.5 py-1.5 rounded-full font-label-md text-label-md text-focus-blue dark:text-secondary-fixed-dim font-medium bg-surface-parchment" href="#">互動數據</a>
+</nav>
+</div>
+<!-- Right Actions & Presence -->
+<div class="flex items-center gap-3">
+<!-- Classroom Pin Badge -->
+<div class="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-parchment border border-border-hairline text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-text-muted">pin</span>
+          課堂代碼 829-104
+        </div>
+<!-- Quick Icon Triggers -->
+<div class="flex items-center gap-1 text-on-surface-variant">
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-parchment text-text-muted hover:text-on-surface transition-colors" title="感應器狀態">
+<span class="material-symbols-outlined text-[20px]">sensors</span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-parchment text-text-muted hover:text-on-surface transition-colors" title="投放螢幕">
+<span class="material-symbols-outlined text-[20px]">cast</span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-parchment text-text-muted hover:text-on-surface transition-colors" title="偏好設定">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+</div>
+<div class="h-4 w-[1px] bg-border-hairline mx-1"></div>
+<!-- End Session Pill Action -->
+<button class="px-3.5 py-1.5 rounded-full font-label-md text-label-md font-medium text-error hover:bg-error-container/40 transition-colors active:scale-[0.98]">
+          結束同步
+        </button>
+<!-- Instructor Avatar -->
+<div class="relative w-8 h-8 rounded-full ring-1 ring-border-hairline overflow-hidden bg-surface-container flex items-center justify-center cursor-pointer">
+<img alt="講師頭像" class="w-full h-full object-cover" data-alt="A clean portrait photo of a professional Asian female instructor with warm soft studio lighting, crisp focus, neutral background, modern minimalist academic aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAJ2OGVrcDy6HIbFSdyVvV0BviqSUEaNT7IWdr02RtU8zQHf1xnTWcoAfkTLu0SnhRu1uOmvoHk7WFu4aSVk3pNBicilMmNk5d4K-hN6-KxDVpGKnSy0TBjzBtH29B7UDh95KgXvGwn9gwX2TgCQl5ZUbUedhxDBVe_h63c_InXvW58UiAqoT5MDPjOS6gBM7C9NXF1e0LmfMRy82XV7ZNjyJlcFmlyNv9dj0IdKte4USxW7jAHrX5b"/>
+</div>
+</div>
+</div>
+</header>
+<!-- ================= SUB-HEADER BREADCRUMB & STAGE STATUS ================= -->
+<section class="w-full max-w-[1440px] mx-auto px-6 md:px-12 pt-6 pb-2">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<div class="flex items-center gap-2 text-text-muted font-label-sm text-label-sm mb-1">
+<span>高等互動教學 04</span>
+<span>/</span>
+<span class="text-on-surface font-medium">即時互動控制中心</span>
+</div>
+<h1 class="text-headline-md font-headline-md font-semibold text-on-surface tracking-tight flex items-center gap-3">
+          課堂互動與即時問答中心
+          <span class="text-body-sm font-body-sm text-text-muted font-normal bg-surface-white px-2.5 py-1 rounded-full border border-border-hairline">
+            42 位學員連線
+          </span>
+</h1>
+</div>
+<!-- Mode Quick Switchers -->
+<div class="flex items-center gap-2 p-1 bg-surface-container rounded-full border border-border-hairline self-start sm:self-auto">
+<button class="px-3.5 py-1 rounded-full bg-surface-white font-label-sm text-label-sm font-medium text-on-surface shadow-sm">
+          學生強制跟隨
+        </button>
+<button class="px-3.5 py-1 rounded-full font-label-sm text-label-sm text-text-muted hover:text-on-surface transition-colors">
+          依講師進度
+        </button>
+<button class="px-3.5 py-1 rounded-full font-label-sm text-label-sm text-text-muted hover:text-on-surface transition-colors">
+          自由瀏覽
+        </button>
+</div>
+</div>
+</section>
+<!-- ================= MAIN WORKSPACE (BENTO GRID) ================= -->
+<main class="w-full max-w-[1440px] mx-auto px-6 md:px-12 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
+<!-- ================= COLUMN LEFT / MAIN: LIVE POLL & INTERACTIVE CARDS (7 Cols) ================= -->
+<div class="lg:col-span-7 flex flex-col gap-6">
+<!-- CARD 1: 即時投票 (Live Poll Module) -->
+<section class="bg-surface-white rounded-[18px] border border-border-hairline p-6 shadow-sm relative overflow-hidden transition-all duration-200">
+<!-- Card Header -->
+<div class="flex items-center justify-between pb-4 border-b border-border-hairline">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-focus-blue/10 text-focus-blue flex items-center justify-center">
+<span class="material-symbols-outlined text-[19px]">how_to_vote</span>
+</div>
+<div>
+<h2 class="text-headline-sm font-headline-sm text-on-surface font-semibold">即時投票 (Live Poll)</h2>
+<p class="text-caption font-caption text-text-muted">向所有已連線學員推播即時探詢反饋</p>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-focus-blue/10 text-focus-blue font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-focus-blue"></span>
+              進行中 • 38/42 已作答
+            </span>
+</div>
+</div>
+<!-- Poll Content Form & Active State -->
+<div class="mt-5 space-y-4">
+<!-- Question Field -->
+<div>
+<label class="block font-label-sm text-label-sm text-text-muted mb-1.5">互動問題題目</label>
+<div class="relative">
+<input class="w-full px-4 py-2.5 rounded-[10px] bg-surface-parchment border border-border-hairline-solid text-on-surface font-body-default text-body-default focus:ring-2 focus:ring-focus-blue/20 focus:border-focus-blue transition-all" placeholder="輸入你想向全班提出的問題..." type="text" value="你現在對模組生命週期 (Lifecycle) 的理解程度？"/>
+<button class="absolute right-3 top-2.5 text-text-muted hover:text-on-surface">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+</div>
+</div>
+<!-- Options & Live Results Stack -->
+<div>
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-sm text-label-sm text-text-muted">選項與即時反饋比率</span>
+<span class="font-caption text-caption text-text-muted">自動重新計算</span>
+</div>
+<div class="space-y-2.5">
+<!-- Option 1 -->
+<div class="p-3 rounded-[12px] bg-surface-parchment border border-border-hairline relative overflow-hidden group">
+<div class="absolute inset-y-0 left-0 bg-focus-blue/15 transition-all duration-500 rounded-l-[12px]" style="width: 18%;"></div>
+<div class="relative flex items-center justify-between z-10">
+<div class="flex items-center gap-3">
+<span class="w-6 h-6 rounded-full bg-surface-white border border-border-hairline text-on-surface font-label-sm text-label-sm flex items-center justify-center font-medium shadow-xs">A</span>
+<span class="font-body-default text-body-default text-on-surface">還在探索，需要多點案例</span>
+</div>
+<div class="flex items-center gap-3 font-label-md text-label-md">
+<span class="text-text-muted text-body-sm font-body-sm">7 人</span>
+<span class="font-semibold text-focus-blue">18%</span>
+</div>
+</div>
+</div>
+<!-- Option 2 -->
+<div class="p-3 rounded-[12px] bg-surface-parchment border border-border-hairline relative overflow-hidden group">
+<div class="absolute inset-y-0 left-0 bg-focus-blue/20 transition-all duration-500 rounded-l-[12px]" style="width: 58%;"></div>
+<div class="relative flex items-center justify-between z-10">
+<div class="flex items-center gap-3">
+<span class="w-6 h-6 rounded-full bg-surface-white border border-border-hairline text-on-surface font-label-sm text-label-sm flex items-center justify-center font-medium shadow-xs">B</span>
+<span class="font-body-default text-body-default text-on-surface font-medium">有點理解，能理解概念架構</span>
+</div>
+<div class="flex items-center gap-3 font-label-md text-label-md">
+<span class="text-text-muted text-body-sm font-body-sm">22 人</span>
+<span class="font-semibold text-focus-blue">58%</span>
+</div>
+</div>
+</div>
+<!-- Option 3 -->
+<div class="p-3 rounded-[12px] bg-surface-parchment border border-border-hairline relative overflow-hidden group">
+<div class="absolute inset-y-0 left-0 bg-focus-blue/15 transition-all duration-500 rounded-l-[12px]" style="width: 24%;"></div>
+<div class="relative flex items-center justify-between z-10">
+<div class="flex items-center gap-3">
+<span class="w-6 h-6 rounded-full bg-surface-white border border-border-hairline text-on-surface font-label-sm text-label-sm flex items-center justify-center font-medium shadow-xs">C</span>
+<span class="font-body-default text-body-default text-on-surface">可以試試看，能獨立實作練習</span>
+</div>
+<div class="flex items-center gap-3 font-label-md text-label-md">
+<span class="text-text-muted text-body-sm font-body-sm">9 人</span>
+<span class="font-semibold text-focus-blue">24%</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Settings & Action Buttons Row -->
+<div class="pt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border-hairline">
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-text-muted">結果公開方式：</span>
+<select class="rounded-full bg-surface-parchment border border-border-hairline text-on-surface font-label-sm text-label-sm px-3 py-1 focus:ring-1 focus:ring-focus-blue">
+<option>即時公開予學生</option>
+<option>講師私密檢視</option>
+<option>投票截止後再公開</option>
+</select>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-4 py-2 rounded-full border border-border-hairline text-on-surface font-label-md text-label-md hover:bg-surface-parchment active:scale-[0.98] transition-all">
+                結束投票
+              </button>
+<button class="px-5 py-2 rounded-full bg-focus-blue text-on-primary font-label-md text-label-md font-medium hover:bg-primary active:scale-[0.98] shadow-sm transition-all flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+                建立新題目
+              </button>
+</div>
+</div>
+</div>
+</section>
+<!-- CARD 2: 白板與演繹檢視 (Whiteboard & Stage Canvas Sync) -->
+<section class="bg-surface-white rounded-[18px] border border-border-hairline p-6 shadow-sm">
+<div class="flex items-center justify-between pb-3 border-b border-border-hairline">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center">
+<span class="material-symbols-outlined text-[19px]">draw</span>
+</div>
+<div>
+<h2 class="text-headline-sm font-headline-sm text-on-surface font-semibold">白板與投影片批註</h2>
+<p class="text-caption font-caption text-text-muted">同步共享即時繪圖板或投影片標註視角</p>
+</div>
+</div>
+<button class="px-3.5 py-1 rounded-full bg-surface-parchment border border-border-hairline text-on-surface-variant font-label-sm text-label-sm hover:text-on-surface flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">history</span>
+            載入歷史課堂筆記
+          </button>
+</div>
+<div class="mt-4 flex flex-wrap items-center gap-2.5">
+<button class="px-4 py-2 rounded-full bg-surface-parchment hover:bg-surface-dim/30 border border-border-hairline text-on-surface font-label-md text-label-md flex items-center gap-2 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined text-focus-blue text-[18px]">add_box</span>
+            新增空白白板
+          </button>
+<button class="px-4 py-2 rounded-full bg-surface-parchment hover:bg-surface-dim/30 border border-border-hairline text-on-surface font-label-md text-label-md flex items-center gap-2 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined text-emerald-600 text-[18px]">edit_note</span>
+            註記目前投影片 (p.24)
+          </button>
+<button class="px-4 py-2 rounded-full bg-surface-parchment hover:bg-surface-dim/30 border border-border-hairline text-on-surface font-label-md text-label-md flex items-center gap-2 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined text-[18px] text-text-muted">fullscreen</span>
+            強制白板檢視
+          </button>
+<button class="px-4 py-2 rounded-full bg-surface-parchment hover:bg-surface-dim/30 border border-border-hairline text-text-muted font-label-md text-label-md flex items-center gap-2 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined text-[18px]">close</span>
+            關閉白板分享
+          </button>
+</div>
+<!-- Whiteboard Preview Canvas Inset -->
+<div class="mt-4 rounded-xl border border-dashed border-border-hairline-solid p-6 bg-surface-parchment/60 flex flex-col items-center justify-center text-center">
+<div class="w-12 h-12 rounded-full bg-surface-white shadow-xs border border-border-hairline flex items-center justify-center text-text-muted mb-2">
+<span class="material-symbols-outlined text-[24px]">stylus_note</span>
+</div>
+<p class="font-label-md text-label-md text-on-surface font-medium">白板目前處於休眠待命狀態</p>
+<p class="font-caption text-caption text-text-muted mt-0.5">點擊上方「新增空白白板」以啟動 4K 向量畫布推播</p>
+</div>
+</section>
+</div>
+<!-- ================= COLUMN RIGHT: Q&A MODERATOR & CHAT STREAM (5 Cols) ================= -->
+<div class="lg:col-span-5 flex flex-col gap-6">
+<!-- CARD 3: 課堂問答審核板 (Q&A Board) -->
+<section class="bg-surface-white rounded-[18px] border border-border-hairline p-6 shadow-sm flex flex-col">
+<div class="flex items-center justify-between pb-3 border-b border-border-hairline">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+<span class="material-symbols-outlined text-[19px]">question_answer</span>
+</div>
+<div>
+<h2 class="text-headline-sm font-headline-sm text-on-surface font-semibold">主要問答板</h2>
+<p class="text-caption font-caption text-text-muted">學員提問審核與現場解答</p>
+</div>
+</div>
+<button class="px-3 py-1 rounded-full bg-surface-parchment border border-border-hairline text-on-surface font-label-sm text-label-sm hover:bg-surface-dim/30">
+            新增問答板
+          </button>
+</div>
+<!-- Moderation Toggles Toolbar -->
+<div class="py-3 flex items-center justify-between gap-2 border-b border-border-hairline">
+<div class="flex items-center gap-1.5">
+<button class="px-3 py-1 rounded-full text-label-sm font-label-sm bg-surface-parchment border border-border-hairline text-text-muted hover:text-on-surface">
+              關閉提問
+            </button>
+<button class="px-3 py-1 rounded-full text-label-sm font-label-sm bg-focus-blue/10 border border-focus-blue/30 text-focus-blue font-medium">
+              已啟用審核
+            </button>
+</div>
+<div class="flex items-center gap-1">
+<button class="w-7 h-7 rounded-full flex items-center justify-center text-text-muted hover:bg-surface-parchment" title="依按讚排序">
+<span class="material-symbols-outlined text-[18px]">thumb_up</span>
+</button>
+<button class="w-7 h-7 rounded-full flex items-center justify-center text-text-muted hover:bg-surface-parchment" title="依時間排序">
+<span class="material-symbols-outlined text-[18px]">schedule</span>
+</button>
+</div>
+</div>
+<!-- Questions Stream -->
+<div class="mt-3 space-y-3 custom-scroll max-h-[380px] overflow-y-auto pr-1">
+<!-- Question 1 -->
+<div class="p-3.5 rounded-[12px] bg-surface-parchment border border-border-hairline hover:border-focus-blue/40 transition-colors">
+<div class="flex items-start justify-between gap-3">
+<div class="flex-1">
+<div class="flex items-center gap-2 mb-1">
+<span class="font-label-sm text-label-sm font-medium text-on-surface">陳思妤</span>
+<span class="font-caption text-caption text-text-muted">3 分鐘前</span>
+<span class="px-1.5 py-0.2 rounded bg-amber-100/70 text-amber-800 text-[10px] font-medium">待解說</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+                  請問如果子元件的狀態依賴於多個非同步 API 回傳，使用 Effect Hook 處理是否會容易產生競爭條件 (Race Condition)？
+                </p>
+</div>
+<!-- Upvote Pill -->
+<button class="flex flex-col items-center justify-center px-2 py-1.5 rounded-xl bg-surface-white border border-border-hairline hover:bg-focus-blue/5 text-focus-blue shadow-xs">
+<span class="material-symbols-outlined text-[18px]">keyboard_arrow_up</span>
+<span class="text-caption font-caption font-semibold mt-[-2px]">14</span>
+</button>
+</div>
+<!-- Action Ribbon -->
+<div class="mt-2.5 pt-2 border-t border-border-hairline flex items-center justify-between text-caption font-caption text-text-muted">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">visibility</span>
+                已同步至學生端
+              </span>
+<div class="flex items-center gap-2">
+<button class="text-focus-blue hover:underline">置頂回答</button>
+<span>•</span>
+<button class="text-on-surface hover:text-error">封存</button>
+</div>
+</div>
+</div>
+<!-- Question 2 -->
+<div class="p-3.5 rounded-[12px] bg-surface-parchment border border-border-hairline hover:border-focus-blue/40 transition-colors">
+<div class="flex items-start justify-between gap-3">
+<div class="flex-1">
+<div class="flex items-center gap-2 mb-1">
+<span class="font-label-sm text-label-sm font-medium text-on-surface">林冠宏 (學生端)</span>
+<span class="font-caption text-caption text-text-muted">7 分鐘前</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+                  老師剛剛展示的投影片第 18 頁架構圖，等等會提供白板高解析度匯出下載嗎？
+                </p>
+</div>
+<!-- Upvote Pill -->
+<button class="flex flex-col items-center justify-center px-2 py-1.5 rounded-xl bg-surface-white border border-border-hairline hover:bg-focus-blue/5 text-on-surface-variant shadow-xs">
+<span class="material-symbols-outlined text-[18px]">keyboard_arrow_up</span>
+<span class="text-caption font-caption font-semibold mt-[-2px]">6</span>
+</button>
+</div>
+<div class="mt-2.5 pt-2 border-t border-border-hairline flex items-center justify-between text-caption font-caption text-text-muted">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">check</span>
+                已於口頭回覆
+              </span>
+<button class="text-text-muted hover:text-on-surface">標記完成</button>
+</div>
+</div>
+</div>
+<!-- Bottom Mode Triggers -->
+<div class="mt-4 pt-3 border-t border-border-hairline flex flex-wrap gap-2">
+<button class="px-3 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-dim/40 text-on-surface text-label-sm font-label-sm border border-border-hairline">
+            提供問答檢視
+          </button>
+<button class="px-3 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-dim/40 text-on-surface text-label-sm font-label-sm border border-border-hairline">
+            強制問答檢視
+          </button>
+<button class="px-3 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-dim/40 text-text-muted text-label-sm font-label-sm border border-border-hairline">
+            關閉問答檢視
+          </button>
+</div>
+</section>
+<!-- CARD 4: 課堂聊天與即時廣播 (Classroom Chat & Broadcast) -->
+<section class="bg-surface-white rounded-[18px] border border-border-hairline p-6 shadow-sm flex flex-col">
+<div class="flex items-center justify-between pb-3 border-b border-border-hairline">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center">
+<span class="material-symbols-outlined text-[19px]">forum</span>
+</div>
+<div>
+<h2 class="text-headline-sm font-headline-sm text-on-surface font-semibold">課堂即時聊天室</h2>
+<p class="text-caption font-caption text-text-muted">文字交流與課堂即時公告</p>
+</div>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-label-sm font-label-sm">
+              聊天室已開啟
+            </button>
+</div>
+</div>
+<!-- Chat Stream Messages -->
+<div class="mt-3 space-y-2.5 max-h-[160px] overflow-y-auto pr-1 custom-scroll">
+<div class="flex items-start gap-2.5 text-body-sm font-body-sm">
+<span class="font-medium text-on-surface whitespace-nowrap">黃偉哲:</span>
+<span class="text-on-surface-variant">剛才的範例程式碼非常清楚，謝謝講師！</span>
+<span class="text-caption font-caption text-text-muted ml-auto whitespace-nowrap">10:41</span>
+</div>
+<div class="flex items-start gap-2.5 text-body-sm font-body-sm bg-focus-blue/5 p-2 rounded-lg border border-focus-blue/10">
+<span class="font-semibold text-focus-blue whitespace-nowrap">[課堂公告]:</span>
+<span class="text-on-surface">隨堂練習檔案已發送至互動資料夾，請同學於 10 分鐘內開啟。</span>
+<span class="text-caption font-caption text-text-muted ml-auto whitespace-nowrap">10:42</span>
+</div>
+<div class="flex items-start gap-2.5 text-body-sm font-body-sm">
+<span class="font-medium text-on-surface whitespace-nowrap">李詠欣:</span>
+<span class="text-on-surface-variant">收到，已同步連線開啟！</span>
+<span class="text-caption font-caption text-text-muted ml-auto whitespace-nowrap">10:43</span>
+</div>
+</div>
+<!-- Chat Input & Action Pill -->
+<div class="mt-4 pt-3 border-t border-border-hairline space-y-2.5">
+<div class="relative">
+<input class="w-full pl-4 pr-24 py-2 rounded-[10px] bg-surface-parchment border border-border-hairline-solid text-on-surface font-body-sm text-body-sm focus:ring-2 focus:ring-focus-blue/20 focus:border-focus-blue transition-all" placeholder="發送廣播訊息或文字至全體學員..." type="text"/>
+<button class="absolute right-1.5 top-1 px-4 py-1.5 rounded-full bg-focus-blue text-on-primary font-label-sm text-label-sm font-medium hover:bg-primary active:scale-[0.98] transition-all">
+              傳送訊息
+            </button>
+</div>
+<div class="flex items-center justify-between text-caption font-caption text-text-muted">
+<div class="flex items-center gap-2">
+<button class="hover:text-on-surface">提供聊天檢視</button>
+<span>•</span>
+<button class="hover:text-on-surface">強制聊天檢視</button>
+<span>•</span>
+<button class="hover:text-on-surface">關閉聊天檢視</button>
+</div>
+<span>快捷鍵 ⌘ + Enter 發送</span>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- ================= FLOATING STAGE DOCK (Apple Presentation Toolbar) ================= -->
+<footer class="sticky bottom-6 z-40 w-full flex justify-center px-4 pointer-events-none mt-auto">
+<div class="pointer-events-auto bg-surface-white/90 dark:bg-surface-dark/90 backdrop-blur-2xl border border-border-hairline rounded-full shadow-lg px-4 py-2 flex items-center gap-3">
+<!-- Microphone Status -->
+<button class="w-10 h-10 rounded-full bg-surface-parchment hover:bg-surface-dim/40 text-on-surface flex items-center justify-center transition-colors active:scale-95" title="麥克風開啟">
+<span class="material-symbols-outlined text-[20px]">mic</span>
+</button>
+<!-- Stage Camera -->
+<button class="w-10 h-10 rounded-full bg-surface-parchment hover:bg-surface-dim/40 text-on-surface flex items-center justify-center transition-colors active:scale-95" title="鏡頭畫面">
+<span class="material-symbols-outlined text-[20px]">videocam</span>
+</button>
+<div class="h-5 w-[1px] bg-border-hairline"></div>
+<!-- Quick Screen Cast Trigger -->
+<button class="px-4 py-1.5 rounded-full bg-focus-blue text-on-primary font-label-sm text-label-sm font-medium flex items-center gap-1.5 shadow-sm active:scale-95 hover:bg-primary transition-all">
+<span class="material-symbols-outlined text-[18px]">screen_share</span>
+        分享主講畫面
+      </button>
+<!-- Draw Annotation Trigger -->
+<button class="w-10 h-10 rounded-full bg-surface-parchment hover:bg-surface-dim/40 text-on-surface flex items-center justify-center transition-colors active:scale-95" title="開啟螢幕筆記劃記">
+<span class="material-symbols-outlined text-[20px]">gesture</span>
+</button>
+<!-- Open Whiteboard Drawer CTA (from SideNavBar metadata) -->
+<button class="px-3.5 py-1.5 rounded-full bg-surface-parchment hover:bg-surface-dim/40 text-on-surface font-label-sm text-label-sm font-medium border border-border-hairline flex items-center gap-1.5 transition-all">
+<span class="material-symbols-outlined text-[18px]">palette</span>
+        開啟白板分享
+      </button>
+<div class="h-5 w-[1px] bg-border-hairline"></div>
+<!-- Quick Session Termination -->
+<button class="w-10 h-10 rounded-full bg-error-container/30 hover:bg-error-container/70 text-error flex items-center justify-center transition-colors active:scale-95" title="離開教室">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+</button>
+</div>
+</footer>
+</body></html>
