@@ -119,3 +119,34 @@ def effective_timer(timer):
         if remaining == 0:
             timer["status"] = "finished"
     return timer
+
+
+class CommandEnvelope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    protocol: int = Field(strict=True, ge=1, le=1)
+    commandId: str = Field(min_length=1, max_length=100)
+    type: Literal[
+        "presentation.next",
+        "presentation.previous",
+        "presentation.goto",
+        "presentation.set_policy",
+        "session.end",
+        "timer.start",
+        "timer.pause",
+        "timer.resume",
+        "timer.reset",
+        "tool.offer",
+        "tool.force",
+        "tool.close",
+        "question.open",
+        "question.close",
+        "question.reveal",
+        "response.submit",
+        "qa.submit",
+        "qa.vote",
+        "qa.moderate",
+        "qa.highlight",
+    ]
+    sessionId: str | None = None
+    baseVersion: int | None = Field(default=None, strict=True, ge=0)
+    payload: dict = Field(default_factory=dict)

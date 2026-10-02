@@ -70,7 +70,7 @@ def optional_host(request, db):
 
 def actor(request, db, id, mutation=False):
     user = optional_host(request, db)
-    role, pid = principal(db, id, user, request.cookies.get("lectern_audience"))
+    role, pid = principal(db, id, user, request.cookies.get(f"lectern_audience_{id}"))
     if mutation and role == "host":
         host(request, db, True)
     return role, pid
@@ -216,7 +216,7 @@ def join(data: Join, request: Request):
             select(Participant).where(
                 Participant.session_id == r.id,
                 Participant.token_hash
-                == digest(request.cookies.get("lectern_audience", "")),
+                == digest(request.cookies.get(f"lectern_audience_{r.id}", "")),
             )
         )
         if old:
@@ -233,7 +233,7 @@ def join(data: Join, request: Request):
         id = r.id
     response = JSONResponse({"id": id, "participantId": pid})
     response.set_cookie(
-        "lectern_audience",
+        f"lectern_audience_{id}",
         token,
         httponly=True,
         secure=COOKIE_SECURE,
@@ -431,6 +431,9 @@ async def websocket(id: str, ws: WebSocket):
     try:
         while True:
             raw = await ws.receive_text()
+            if not await run_in_threadpool(valid_identity, id, role, pid, credential):
+                await ws.close(code=4401)
+                break
             if len(raw) > 16384:
                 await ws.close(code=4409)
                 break

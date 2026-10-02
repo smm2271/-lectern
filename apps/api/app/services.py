@@ -14,7 +14,14 @@ from .models import (
     Vote,
     uid,
 )
-from .domain import DomainError, navigation, initial_state, effective_timer
+from pydantic import ValidationError
+from .domain import (
+    DomainError,
+    navigation,
+    initial_state,
+    effective_timer,
+    CommandEnvelope,
+)
 
 
 def digest(text):
@@ -122,13 +129,24 @@ def run_projection(db, run, role, participant=None):
 
 
 def snapshot(id, role, pid):
-    with Session() as db:
-        room = db.scalar(
-            select(Classroom).where(Classroom.id == id).with_for_update(read=True)
-        )
+    with Session.begin() as db:
+        room = db.scalar(select(Classroom).where(Classroom.id == id).with_for_update())
         if not room:
             raise DomainError("NOT_FOUND", 404)
         runs = db.scalars(select(QuestionRun).where(QuestionRun.session_id == id)).all()
+        state = state_of(room)
+        changed = state["timer"]["status"] != room.state["timer"]["status"]
+        for run in runs:
+            if (
+                run.status == "open"
+                and run.deadline_at
+                and run.deadline_at <= datetime.now(timezone.utc)
+            ):
+                run.status = "closed"
+                changed = True
+        if changed:
+            publish(db, room, state)
+            db.flush()
         return {
             "state": state_of(room),
             "title": room.title,
@@ -143,16 +161,14 @@ def snapshot(id, role, pid):
 
 
 def command(id, role, pid, message):
-    if (
-        message.get("protocol") != 1
-        or not isinstance(message.get("commandId"), str)
-        or len(message["commandId"]) > 100
-    ):
+    try:
+        message = CommandEnvelope.model_validate(message).model_dump(exclude_none=True)
+    except ValidationError:
         raise DomainError("INVALID_COMMAND")
-    typ = message.get("type")
-    payload = message.get("payload", {})
-    if not isinstance(typ, str) or not isinstance(payload, dict):
-        raise DomainError("INVALID_COMMAND")
+    if message.get("sessionId", id) != id:
+        raise DomainError("INVALID_SESSION")
+    typ = message["type"]
+    payload = message["payload"]
     audience = {"response.submit", "qa.submit", "qa.vote"}
     if (role != "host" and typ not in audience) or (role == "host" and typ in audience):
         raise DomainError("FORBIDDEN", 403)
@@ -200,7 +216,7 @@ def command(id, role, pid, message):
                 state["presentation"] = navigation(
                     room.manifest,
                     state["presentation"],
-                    {"type": typ.split(".")[1], **payload},
+                    {**payload, "type": typ.split(".")[1]},
                 )
         elif typ == "session.end":
             state["status"] = "ended"

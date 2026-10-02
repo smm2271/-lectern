@@ -256,3 +256,61 @@ def test_postgres_two_hosts_serialize(room):
     assert sorted(r["version"] for r in results) == [1, 2]
     with Session() as db:
         assert db.get(Classroom, room["id"]).state["presentation"]["revealStep"] == 2
+
+
+def test_expired_timer_and_quiz_reconcile_persistently(host, room):
+    from datetime import datetime, timezone, timedelta
+    from app.models import QuestionRun
+
+    run = host.post(
+        f"/api/v1/sessions/{room['id']}/questions",
+        json={"prompt": "期限", "options": ["a", "b"], "visibility": "after_close"},
+    ).json()["id"]
+    with Session.begin() as db:
+        r = db.get(Classroom, room["id"])
+        state = dict(r.state)
+        state["timer"] = {
+            "status": "running",
+            "deadlineAt": (
+                datetime.now(timezone.utc) - timedelta(seconds=1)
+            ).isoformat(),
+            "remainingMs": 1000,
+        }
+        r.state = state
+        q = db.get(QuestionRun, run)
+        q.status = "open"
+        q.deadline_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    snap = host.get(f"/api/v1/sessions/{room['id']}").json()
+    assert snap["state"]["timer"]["status"] == "finished"
+    assert snap["runs"][0]["status"] == "closed"
+    with Session() as db:
+        assert db.get(Classroom, room["id"]).state["timer"]["status"] == "finished"
+        assert db.get(QuestionRun, run).status == "closed"
+
+
+def test_envelope_is_strict_and_payload_cannot_override_intent(host, room):
+    assert (
+        send(host, room, {**msg("presentation.next"), "protocol": True}).status_code
+        == 400
+    )
+    assert (
+        send(
+            host, room, {**msg("presentation.next"), "sessionId": "another-room"}
+        ).status_code
+        == 400
+    )
+    result = send(
+        host, room, msg("presentation.next", {"type": "goto", "slideId": "end"})
+    )
+    assert result.json()["state"]["presentation"] == {
+        "slideId": "intro",
+        "revealStep": 1,
+    }
+
+
+def test_participant_identity_survives_joining_another_session(host, room):
+    c = audience(room)
+    other = host.post("/api/v1/sessions", json={"title": "another"}).json()
+    assert c.post("/api/v1/join", json={"code": other["code"]}).status_code == 200
+    assert c.get(f"/api/v1/sessions/{room['id']}").status_code == 200
+    assert c.get(f"/api/v1/sessions/{other['id']}").status_code == 200
