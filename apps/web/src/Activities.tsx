@@ -16,7 +16,7 @@ export function Drawing({
   const svg = useRef<SVGSVGElement>(null),
     points = useRef<number[][]>([]);
   const [draft, setDraft] = useState<number[][]>([]),
-    [color, setColor] = useState("#153b2c"),
+    [color, setColor] = useState("#1d1d1f"),
     [width, setWidth] = useState(4);
   if (!board) return <p>找不到白板</p>;
   const position = {
@@ -35,10 +35,33 @@ export function Drawing({
     ];
   };
   return (
-    <section className="card">
+    <section className="card drawing-panel">
       <h2>{board.title}</h2>
       {host && (
-        <div className="row">
+        <div className="row drawing-toolbar">
+          <span className="pen-indicator" aria-hidden="true">
+            ✎
+          </span>
+          <div className="pen-palette" role="group" aria-label="白板筆色">
+            {[
+              ["#1d1d1f", "黑色"],
+              ["#0071e3", "藍色"],
+              ["#00b884", "綠色"],
+              ["#ff9500", "橘色"],
+              ["#ff375f", "紅色"],
+              ["#af52de", "紫色"],
+            ].map(([value, name]) => (
+              <button
+                type="button"
+                key={value}
+                className="color-swatch"
+                aria-label={name}
+                aria-pressed={color === value}
+                style={{ background: value }}
+                onClick={() => setColor(value)}
+              />
+            ))}
+          </div>
           <label>
             筆色
             <input

@@ -1,3 +1,5 @@
+import { importPresentation } from "./PresentationImport";
+import { WorkspaceNav } from "./Design";
 import {
   AgentTokens,
   PdfExport,
@@ -82,12 +84,11 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
   if (!id)
     return (
       <main className="page">
-        <header className="topbar">
-          <a className="brand" href="/sessions">
-            Lectern
+        <WorkspaceNav active="library">
+          <a className="button" href="/sessions">
+            開始授課 →
           </a>
-          <a href="/sessions">課堂 →</a>
-        </header>
+        </WorkspaceNav>
         <h1>你的簡報</h1>
         <div className="row">
           <button
@@ -111,28 +112,7 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
                 action(async () => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  const text = await f.text();
-                  let body: any = { title: f.name };
-                  if (f.name.endsWith(".json")) {
-                    const parsed = JSON.parse(text);
-                    body = parsed.document
-                      ? { ...parsed, title: parsed.title || f.name }
-                      : { ...body, document: parsed };
-                  } else {
-                    const p = await api("/presentations", body);
-                    const r = await api("/presentations/" + p.id);
-                    r.document.slides[0].html = text;
-                    r.document.slides[0].css = "";
-                    body.document = r.document;
-                    await api("/presentations/" + p.id + "/save", {
-                      baseRevision: 1,
-                      document: body.document,
-                      message: "匯入 HTML",
-                    });
-                    location.href = "/presentations/" + p.id;
-                    return;
-                  }
-                  const p = await api("/presentations", body);
+                  const p = await importPresentation(f, api);
                   location.href = "/presentations/" + p.id;
                 })
               }
@@ -422,7 +402,23 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
           </section>
           <section className="card">
             <h2>主題與版型</h2>
-            <label>頁面轉場<select aria-label="頁面轉場" value={doc.theme.defaultTransition||'none'} onChange={e=>setDoc({...doc,theme:{...doc.theme,defaultTransition:e.target.value}})}><option value="none">無</option><option value="fade">淡入</option><option value="slide">滑入</option></select></label>
+            <label>
+              頁面轉場
+              <select
+                aria-label="頁面轉場"
+                value={doc.theme.defaultTransition || "none"}
+                onChange={(e) =>
+                  setDoc({
+                    ...doc,
+                    theme: { ...doc.theme, defaultTransition: e.target.value },
+                  })
+                }
+              >
+                <option value="none">無</option>
+                <option value="fade">淡入</option>
+                <option value="slide">滑入</option>
+              </select>
+            </label>
             <div className="row">
               {builtinThemes.map((theme) => (
                 <button

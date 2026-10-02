@@ -1,3 +1,5 @@
+import { Brand, WorkspaceNav, Footer } from "./Design";
+import { PresentationDropzone } from "./PresentationImport";
 import { Drawing, Chat, SessionExtras } from "./Activities";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,6 +17,7 @@ import {
 import "@fontsource/noto-sans-tc/400.css";
 import "@fontsource/noto-sans-tc/700.css";
 import "./style.css";
+import "./design.css";
 import { Authoring } from "./Authoring";
 import { NativeRenderer } from "./NativeRenderer";
 import { ExternalDemo } from "./ExternalDemo";
@@ -323,9 +326,7 @@ function Login() {
   const [error, setError] = useState("");
   return (
     <main className="login">
-      <div className="brand">
-        L<span>Lectern</span>
-      </div>
+      <Brand />
       <h1>回到你的課堂。</h1>
       <p>登入後，建立課堂或接續上次的教學。</p>
       <form
@@ -364,109 +365,215 @@ function Login() {
   );
 }
 function Sessions() {
+  const [decks, setDecks] = useState<any[]>([]);
+  const [deckId, setDeckId] = useState("");
+  const [search, setSearch] = useState("");
   const [rooms, setRooms] = useState<any[]>([]);
   const [title, setTitle] = useState("我的課堂");
   const [identityMode, setIdentity] = useState("anonymous");
   const [withDeck, setWithDeck] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
+    api("/presentations")
+      .then(setDecks)
+      .catch((e) => setError(e.message));
     api("/sessions")
       .then(setRooms)
       .catch((e) => setError(e.message));
   }, []);
   return (
-    <main className="page">
-      <header className="topbar">
-        <div className="brand">
-          L<span>Lectern</span>
-        </div>
-        <a className="button" href="/presentations">
-          簡報庫
+    <main className="page hub-page">
+      <WorkspaceNav>
+        <a className="button" href="/join">
+          加入課堂
         </a>
         <button
           onClick={async () => {
-            await api("/auth/logout", {});
-            location.href = "/";
+            try {
+              await api("/auth/logout", {});
+              location.href = "/";
+            } catch (e) {
+              setError((e as Error).message);
+            }
           }}
         >
           登出
         </button>
-      </header>
+      </WorkspaceNav>
       <div className="page-title">
         <p className="eyebrow">你的教學空間</p>
         <h1>每一堂課，獨立保存。</h1>
+        <p className="hero-description">
+          管理授課簡報、白板與即時問答，讓每一次教學都能自在延續。
+        </p>
       </div>
       <div className="grid">
-        <section className="card">
-          <h2>開始一堂課</h2>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                const r = await api("/sessions", {
-                  title,
-                  identityMode,
-                  manifest: withDeck ? sample : null,
-                });
-                location.href = `/sessions/${r.id}/host`;
-              } catch (e) {
-                setError((e as Error).message);
-              }
-            }}
-          >
-            <label>
-              課堂名稱
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              學生加入方式
-              <select
-                value={identityMode}
-                onChange={(e) => setIdentity(e.target.value)}
-              >
-                <option value="anonymous">匿名加入</option>
-                <option value="nickname">填寫暱稱</option>
-              </select>
-            </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={withDeck}
-                onChange={(e) => setWithDeck(e.target.checked)}
-              />
-              載入 React 示例簡報
-            </label>
-            <button className="primary">建立並開始</button>
-          </form>
-        </section>
+        <div>
+          <section className="card create-card">
+            <h2>
+              <span className="section-icon">▷</span>開始一堂課{" "}
+              <span className="badge">即刻建立</span>
+            </h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  const r = await api("/sessions", {
+                    title,
+                    identityMode,
+                    manifest: !deckId && withDeck ? sample : null,
+                    ...(deckId ? { presentationId: deckId } : {}),
+                  });
+                  location.href = `/sessions/${r.id}/host`;
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              <label>
+                課堂名稱
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                學生加入方式
+                <select
+                  value={identityMode}
+                  onChange={(e) => setIdentity(e.target.value)}
+                >
+                  <option value="anonymous">匿名加入</option>
+                  <option value="nickname">填寫暱稱</option>
+                </select>
+              </label>
+              <label>
+                選擇授課簡報
+                <select
+                  value={deckId}
+                  onChange={(e) => setDeckId(e.target.value)}
+                >
+                  <option value="">
+                    {withDeck
+                      ? "React 示例簡報 · 3 頁"
+                      : "無簡報 · 僅使用課堂工具"}
+                  </option>
+                  {decks
+                    .filter((d) => !d.archived)
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title} · 修訂 {d.revision}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  disabled={!!deckId}
+                  checked={withDeck}
+                  onChange={(e) => setWithDeck(e.target.checked)}
+                />
+                載入 React 示例簡報
+              </label>
+              <button className="primary">建立並開始</button>
+            </form>
+          </section>
+          <PresentationDropzone api={api} onError={setError} />
+        </div>
         <section>
-          <h2>最近的課堂</h2>
+          <div className="section-heading">
+            <h2>
+              最近的課堂 <span className="badge">{rooms.length} 間記錄</span>
+            </h2>
+          </div>
+          <input
+            className="room-search"
+            aria-label="搜尋課堂"
+            placeholder="搜尋課堂名稱或代碼…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           {rooms.length ? (
-            rooms.map((r) => (
-              <a
-                className="room-card"
-                key={r.id}
-                href={`/sessions/${r.id}/host`}
-              >
-                <div>
-                  <strong>{r.title}</strong>
-                  <p>
-                    {r.code} · {r.status === "ended" ? "已結束" : "進行中"}
-                  </p>
-                </div>
-                <span>→</span>
-              </a>
-            ))
+            rooms
+              .filter((r) =>
+                `${r.title} ${r.code || ""}`
+                  .toLowerCase()
+                  .includes(search.toLowerCase()),
+              )
+              .map((r) => (
+                <a
+                  className="room-card"
+                  key={r.id}
+                  href={`/sessions/${r.id}/host`}
+                >
+                  <div>
+                    <strong>{r.title}</strong>
+                    <p>
+                      {r.code} · {r.status === "ended" ? "已結束" : "進行中"}
+                    </p>
+                  </div>
+                  <span>→</span>
+                </a>
+              ))
           ) : (
             <div className="empty">你的第一堂課，從這裡開始。</div>
           )}
+          {rooms.length > 0 &&
+            !rooms.some((r) =>
+              `${r.title} ${r.code || ""}`
+                .toLowerCase()
+                .includes(search.toLowerCase()),
+            ) && <div className="empty">找不到符合的課堂。</div>}
+          <div className="section-heading library-heading">
+            <h2>
+              你的簡報 <span className="blue-dot" />
+            </h2>
+            <a href="/presentations">管理簡報 →</a>
+          </div>
+          <div className="deck-library">
+            {decks
+              .filter((d) => !d.archived)
+              .map((d) => (
+                <article className="card deck-card" key={d.id}>
+                  <a href={`/presentations/${d.id}`} className="deck-cover">
+                    <span>LECTERN / PRESENTATION</span>
+                    <strong>{d.title}</strong>
+                    <small>HTML · 修訂 {d.revision}</small>
+                  </a>
+                  <div className="section-heading">
+                    <a href={`/presentations/${d.id}`}>編輯簡報 →</a>
+                    <button
+                      className="primary"
+                      onClick={async () => {
+                        try {
+                          const r = await api("/sessions", {
+                            title: d.title,
+                            identityMode,
+                            presentationId: d.id,
+                          });
+                          location.href = `/sessions/${r.id}/host`;
+                        } catch (e) {
+                          setError((e as Error).message);
+                        }
+                      }}
+                    >
+                      以此簡報開課
+                    </button>
+                  </div>
+                </article>
+              ))}
+            {!decks.filter((d) => !d.archived).length && (
+              <div className="empty">
+                還沒有簡報。<a href="/presentations">建立或匯入第一份簡報 →</a>
+              </div>
+            )}
+          </div>
         </section>
       </div>
       <Alert error={error} />
+      <Footer />
     </main>
   );
 }
@@ -488,9 +595,7 @@ function JoinPage({ code: initialCode = "" }: { code?: string }) {
   }, []);
   return (
     <main className="login">
-      <div className="brand">
-        L<span>Lectern</span>
-      </div>
+      <Brand />
       <h1>{lobby ? "準備加入。" : "一起進入課堂。"}</h1>
       {!lobby ? (
         <form
@@ -1037,31 +1142,27 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
       </main>
     );
   return (
-    <main className="page">
-      <header className="topbar">
-        <a className="brand" href="/sessions">
-          L<span>Lectern</span>
+    <main className="page console-page">
+      <WorkspaceNav sessionId={id} active="console">
+        <Badge online={online} />
+        <span className="badge">課堂代碼 {snap.code || "—"}</span>
+        <a
+          className="button"
+          href={`/sessions/${id}/display`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          ▣ 開啟投影
         </a>
-        <div className="row">
-          <Badge online={online} />
-          <a
-            className="button"
-            href={`/sessions/${id}/display`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            開啟投影
-          </a>
-          <a
-            className="button"
-            href={`/examples/react-deck?sessionId=${id}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            SDK 示例
-          </a>
-        </div>
-      </header>
+        <a
+          className="button"
+          href={`/examples/react-deck?sessionId=${id}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          ‹ › SDK 示例
+        </a>
+      </WorkspaceNav>
       <div className="page-title">
         <p className="eyebrow">教師控制台</p>
         <h1>{snap.title}</h1>
@@ -1070,54 +1171,57 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
       <Alert error={error} />
       <div className="host-grid">
         <section>
-          <div className="preview">
-            {snap.manifest && state.presentation ? (
-              <Deck
-                manifest={snap.manifest}
-                position={state.presentation}
-                nativeDocument={snap.nativeDocument}
-                mode={display ? "display" : "host"}
-                onNavigate={
-                  display
-                    ? undefined
-                    : (intent) => send("presentation." + intent.type, intent)
+          <div className="presentation-card">
+            <div className="preview">
+              {snap.manifest && state.presentation ? (
+                <Deck
+                  manifest={snap.manifest}
+                  position={state.presentation}
+                  nativeDocument={snap.nativeDocument}
+                  mode={display ? "display" : "host"}
+                  onNavigate={
+                    display
+                      ? undefined
+                      : (intent) => send("presentation." + intent.type, intent)
+                  }
+                />
+              ) : (
+                <div className="empty">獨立課堂工具模式</div>
+              )}
+            </div>
+            <div className="row navigation">
+              <button
+                disabled={!online || ended || !snap.manifest}
+                onClick={() => send("presentation.previous")}
+              >
+                ← 上一步
+              </button>
+              <button
+                className="primary"
+                disabled={!online || ended || !snap.manifest}
+                onClick={() => send("presentation.next")}
+              >
+                下一步 →
+              </button>
+              <select
+                aria-label="跳到投影片"
+                disabled={!snap.manifest || ended}
+                value={state.presentation?.slideId ?? ""}
+                onChange={(e) =>
+                  send("presentation.goto", { slideId: e.target.value })
                 }
-              />
-            ) : (
-              <div className="empty">獨立課堂工具模式</div>
-            )}
-          </div>
-          <div className="row navigation">
-            <button
-              disabled={!online || ended || !snap.manifest}
-              onClick={() => send("presentation.previous")}
-            >
-              ← 上一步
-            </button>
-            <button
-              className="primary"
-              disabled={!online || ended || !snap.manifest}
-              onClick={() => send("presentation.next")}
-            >
-              下一步 →
-            </button>
-            <select
-              aria-label="跳到投影片"
-              disabled={!snap.manifest || ended}
-              value={state.presentation?.slideId ?? ""}
-              onChange={(e) =>
-                send("presentation.goto", { slideId: e.target.value })
-              }
-            >
-              {snap.manifest?.slides.map((s, i) => (
-                <option key={s.id} value={s.id}>
-                  第 {i + 1} 頁 · {s.id}
-                </option>
-              ))}
-            </select>
+              >
+                {snap.manifest?.slides.map((s, i) => (
+                  <option key={s.id} value={s.id}>
+                    第 {i + 1} 頁 · {s.id}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <section className="card">
             <h2>學生瀏覽方式</h2>
+            <p className="section-description">控制學生畫面的跟隨與瀏覽權限</p>
             <div className="segments">
               {[
                 ["LOCKED", "強制跟隨"],
@@ -1137,8 +1241,10 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
               ))}
             </div>
           </section>
-          <section className="card">
-            <h2>投票</h2>
+          <section className="card" id="interactions">
+            <h2>
+              <span className="section-icon">◇</span>發起即時投票
+            </h2>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -1181,7 +1287,9 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
                   <option value="never">僅教師可見</option>
                 </select>
               </label>
-              <button disabled={ended}>建立題目</button>
+              <button className="primary" disabled={ended}>
+                建立題目
+              </button>
             </form>
             {snap.runs.map((run) => (
               <div className="run" key={run.id}>
@@ -1255,14 +1363,17 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
           <section className="card join-card">
             <h2>邀請學生加入</h2>
             {qr && <img src={qr} alt="加入這堂課的 QR code" />}
+            <small>課堂邀請代碼</small>
             <strong className="join-code">{snap.code}</strong>
             <a href={`/join/${snap.code}`} target="_blank" rel="noreferrer">
               開啟加入頁 →
             </a>
             <small>學生端請使用另一個瀏覽器或裝置。</small>
           </section>
-          <section className="card">
-            <h2>同步計時器</h2>
+          <section className="card timer-card">
+            <h2>
+              <span className="section-icon">◷</span>同步計時器
+            </h2>
             <Timer timer={state.timer} serverOffset={snap.clockOffset} />
             <label>
               分鐘
@@ -1340,6 +1451,10 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
           </section>
         </aside>
       </div>
+      <div className="section-heading tools-heading" id="whiteboards">
+        <h2>課堂互動工作區</h2>
+        <span className="small">白板、聊天與歷史課堂</span>
+      </div>
       <SessionExtras
         id={id}
         snap={snap}
@@ -1348,6 +1463,7 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
         api={api}
         onError={setError}
       />
+      <Footer />
     </main>
   );
 }
@@ -1416,15 +1532,21 @@ function AudiencePage({ id }: { id: string }) {
       : null);
   return (
     <main className="audience">
-      <header className="topbar">
-        <div>
-          <strong>{snap.title}</strong>
-          <span className="small">
-            {follow ? "跟隨講師" : "自行瀏覽"} ·{" "}
-            {snap.state.status === "ended" ? "已結束" : "課堂進行中"}
-          </span>
+      <header className="topbar audience-header">
+        <div className="student-identity">
+          <Brand />
+          <div>
+            <strong>{snap.title}</strong>
+            <span className="small">
+              {follow ? "跟隨講師" : "自行瀏覽"} ·{" "}
+              {snap.state.status === "ended" ? "已結束" : "課堂進行中"}
+            </span>
+          </div>
         </div>
-        <Badge online={online} />
+        <div className="row">
+          <Badge online={online} />
+          <span className="badge">課堂代碼 {snap.code || "—"}</span>
+        </div>
       </header>
       <Alert error={error} />
       {active ? (
@@ -1514,7 +1636,7 @@ function AudiencePage({ id }: { id: string }) {
         課堂問答
       </button>
       {!forced && (
-        <details id="questions">
+        <details id="questions" open>
           <summary>查看課堂問答</summary>
           <QABoard
             id={id}
