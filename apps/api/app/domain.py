@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator, StrictInt
 from typing import Literal
 
 
@@ -26,6 +26,8 @@ class CreateClassroom(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     identityMode: Literal["anonymous", "nickname"] = "anonymous"
     manifest: Manifest | None = None
+    presentationId: str | None = None
+    revision: int | None = Field(default=None, ge=1)
 
 
 class Login(BaseModel):
@@ -39,12 +41,56 @@ class Join(BaseModel):
 
 
 class PollDefinition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["choice", "word_cloud", "rating", "open_text", "ranking"] = "choice"
     prompt: str = Field(min_length=1, max_length=2000)
-    options: list[str] = Field(min_length=2, max_length=20)
+    options: list[str] = Field(default_factory=list, max_length=20)
+    multiple: bool = False
+    minSelections: int = Field(default=1, ge=1, le=20)
+    maxSelections: int | None = Field(default=None, ge=1, le=20)
+    minimum: int = Field(default=1, ge=0, le=100)
+    maximum: int = Field(default=5, ge=1, le=100)
     visibility: Literal["live", "after_close", "manual", "never"] = "live"
-    correctAnswer: int | None = Field(default=None, ge=0)
+    correctAnswer: StrictInt | list[StrictInt] | None = None
     explanation: str | None = Field(default=None, max_length=4000)
     timeLimit: int | None = Field(default=None, ge=1, le=7200)
+
+    @model_validator(mode="after")
+    def validate_definition(self):
+        if self.type in ["choice", "ranking"] and (
+            len(self.options) < 2
+            or len(set(self.options)) != len(self.options)
+            or any(not x.strip() or len(x) > 500 for x in self.options)
+        ):
+            raise ValueError("INVALID_OPTIONS")
+        if (
+            self.type == "choice"
+            and self.multiple
+            and not self.minSelections
+            <= (self.maxSelections or len(self.options))
+            <= len(self.options)
+        ):
+            raise ValueError("INVALID_SELECTION_RANGE")
+        if self.minimum >= self.maximum:
+            raise ValueError("INVALID_RANGE")
+        if self.correctAnswer is not None:
+            values = (
+                self.correctAnswer
+                if isinstance(self.correctAnswer, list)
+                else [self.correctAnswer]
+            )
+            if (
+                self.type != "choice"
+                or not values
+                or len(set(values)) != len(values)
+                or any(
+                    isinstance(x, bool) or not 0 <= x < len(self.options)
+                    for x in values
+                )
+                or (not self.multiple and len(values) != 1)
+            ):
+                raise ValueError("INVALID_CORRECT_ANSWER")
+        return self
 
 
 class DomainError(Exception):
@@ -146,6 +192,14 @@ class CommandEnvelope(BaseModel):
         "qa.vote",
         "qa.moderate",
         "qa.highlight",
+        "qa.configure",
+        "drawing.create",
+        "drawing.commit",
+        "drawing.undo",
+        "drawing.redo",
+        "drawing.clear",
+        "chat.configure",
+        "chat.send",
     ]
     sessionId: str | None = None
     baseVersion: int | None = Field(default=None, strict=True, ge=0)

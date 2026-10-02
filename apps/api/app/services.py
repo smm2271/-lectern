@@ -15,6 +15,8 @@ from .models import (
     uid,
 )
 from pydantic import ValidationError
+from .activities import public_tools
+from .authoring import playback_document
 from .domain import (
     DomainError,
     navigation,
@@ -73,6 +75,14 @@ def publish(db, room, state):
 
 def new_room(db, user, data):
     manifest = data.manifest.checked() if data.manifest else None
+    native = None
+    if data.presentationId:
+        from .authoring import owned_presentation, revision, native_manifest
+
+        p = owned_presentation(db, data.presentationId, user)
+        rev = revision(db, p, data.revision)
+        native = copy.deepcopy(rev.document)
+        manifest = native_manifest(p.id, rev.number, native)
     id = uid()
     code = secrets.token_hex(3).upper()
     room = Classroom(
@@ -82,12 +92,26 @@ def new_room(db, user, data):
         code=code,
         identity_mode=data.identityMode,
         manifest=manifest,
+        native_document=native,
         version=0,
         state=initial_state(id, manifest),
     )
     db.add(room)
     db.flush()
     db.add(Board(session_id=id, title="主要問答板", is_main=True))
+    if native:
+        from .domain import PollDefinition
+
+        for slide in native["slides"]:
+            for question in slide.get("questions", []):
+                definition = PollDefinition.model_validate(question).model_dump()
+                db.add(
+                    QuestionRun(
+                        session_id=id,
+                        definition=definition,
+                        visibility=definition["visibility"],
+                    )
+                )
     return room
 
 
@@ -114,10 +138,9 @@ def run_projection(db, run, role, participant=None):
     }
     if show:
         rows = db.scalars(select(Response).where(Response.run_id == run.id)).all()
-        counts = [0] * len(definition["options"])
-        for row in rows:
-            counts[row.answer["option"]] += 1
-        result["results"] = {"counts": counts, "total": len(rows)}
+        from .activities import aggregate
+
+        result["results"] = aggregate(definition, [r.answer for r in rows])
     if participant:
         own = db.scalar(
             select(Response).where(
@@ -148,11 +171,12 @@ def snapshot(id, role, pid):
             publish(db, room, state)
             db.flush()
         return {
-            "state": state_of(room),
+            "state": public_tools(state_of(room)),
             "title": room.title,
             "code": room.code if role == "host" else None,
             "identityMode": room.identity_mode,
             "manifest": room.manifest,
+            "nativeDocument": playback_document(room.native_document),
             "runs": [
                 run_projection(db, r, role, pid if role == "audience" else None)
                 for r in runs
@@ -170,6 +194,8 @@ def command(id, role, pid, message):
     typ = message["type"]
     payload = message["payload"]
     audience = {"response.submit", "qa.submit", "qa.vote"}
+    if typ == "chat.send":
+        audience = audience | {"chat.send"} if role != "host" else audience
     if (role != "host" and typ not in audience) or (role == "host" and typ in audience):
         raise DomainError("FORBIDDEN", 403)
     hashed = digest(json.dumps(message, sort_keys=True))
@@ -197,7 +223,12 @@ def command(id, role, pid, message):
         state = state_of(room)
         if state["status"] == "ended":
             raise DomainError("SESSION_ENDED", 409)
-        relative = {"presentation.next", "presentation.previous"}
+        relative = {
+            "presentation.next",
+            "presentation.previous",
+            "chat.send",
+            "drawing.commit",
+        }
         if (
             role == "host"
             and typ not in relative
@@ -258,7 +289,13 @@ def command(id, role, pid, message):
         elif typ in ("tool.offer", "tool.force"):
             kind = payload.get("type")
             instance = payload.get("instanceId")
-            if kind not in ("timer", "question", "qa") or not isinstance(instance, str):
+            if kind not in (
+                "timer",
+                "question",
+                "qa",
+                "whiteboard",
+                "chat",
+            ) or not isinstance(instance, str):
                 raise DomainError("INVALID_TOOL")
             if kind == "question":
                 run = db.get(QuestionRun, instance)
@@ -268,6 +305,10 @@ def command(id, role, pid, message):
                 board = db.get(Board, instance)
                 if not board or board.session_id != id:
                     raise DomainError("NOT_FOUND", 404)
+            if kind == "whiteboard" and instance not in state.get("drawings", {}):
+                raise DomainError("NOT_FOUND", 404)
+            if kind == "chat" and instance != "chat":
+                raise DomainError("INVALID_TOOL")
             view = {
                 "instanceId": instance,
                 "type": kind,
@@ -320,25 +361,20 @@ def command(id, role, pid, message):
                 run.deadline_at and run.deadline_at <= datetime.now(timezone.utc)
             ):
                 raise DomainError("QUESTION_CLOSED", 409)
-            if (
-                isinstance(option, bool)
-                or not isinstance(option, int)
-                or not 0 <= option < len(run.definition["options"])
-            ):
-                raise DomainError("INVALID_ANSWER")
+            from .activities import answer_checked
+
+            answer = answer_checked(
+                run.definition, payload.get("answer", {"option": option})
+            )
             old_response = db.scalar(
                 select(Response).where(
                     Response.run_id == run.id, Response.participant_id == pid
                 )
             )
             if old_response:
-                old_response.answer = {"option": option}
+                old_response.answer = answer
             else:
-                db.add(
-                    Response(
-                        run_id=run.id, participant_id=pid, answer={"option": option}
-                    )
-                )
+                db.add(Response(run_id=run.id, participant_id=pid, answer=answer))
         elif typ == "qa.submit":
             board = db.get(Board, payload.get("boardId"))
             text = payload.get("text")
@@ -388,10 +424,14 @@ def command(id, role, pid, message):
                     select(Question).where(Question.board_id == board.id)
                 ):
                     item.highlighted = item.id == q.id
+        elif typ.startswith(("drawing.", "chat.")) or typ == "qa.configure":
+            from .activities import activity_command
+
+            activity_command(db, room, state, role, pid, typ, payload)
         else:
             raise DomainError("INVALID_COMMAND")
         publish(db, room, state)
-        result = {"version": room.version, "state": state}
+        result = {"version": room.version, "state": public_tools(state)}
         db.add(
             Command(
                 session_id=id,

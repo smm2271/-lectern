@@ -34,7 +34,15 @@
         "qa.submit",
         "qa.vote",
         "qa.moderate",
-        "qa.highlight"
+        "qa.highlight",
+        "qa.configure",
+        "drawing.create",
+        "drawing.commit",
+        "drawing.undo",
+        "drawing.redo",
+        "drawing.clear",
+        "chat.configure",
+        "chat.send"
       ],
       "title": "Type",
       "type": "string"
@@ -70,7 +78,11 @@
       "type": "object"
     }
   },
-  "required": ["protocol", "commandId", "type"],
+  "required": [
+    "protocol",
+    "commandId",
+    "type"
+  ],
   "title": "CommandEnvelope",
   "type": "object"
 }

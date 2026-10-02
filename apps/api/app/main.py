@@ -281,8 +281,6 @@ def http_command(id: str, request: Request, message: dict):
 
 @app.post("/api/v1/sessions/{id}/questions", status_code=201)
 def create_question(id: str, data: PollDefinition, request: Request):
-    if data.correctAnswer is not None and data.correctAnswer >= len(data.options):
-        raise DomainError("INVALID_CORRECT_ANSWER")
     with Session.begin() as db:
         user = host(request, db, True)
         owned(db, id, user)
@@ -302,7 +300,11 @@ def create_question(id: str, data: PollDefinition, request: Request):
 def qa(id: str, request: Request):
     with Session() as db:
         role, pid = actor(request, db, id)
-        boards = db.scalars(select(Board).where(Board.session_id == id)).all()
+        boards = db.scalars(
+            select(Board)
+            .where(Board.session_id == id)
+            .order_by(Board.is_main.desc(), Board.id)
+        ).all()
         out = []
         for b in boards:
             query = select(Question).where(Question.board_id == b.id)
@@ -310,7 +312,7 @@ def qa(id: str, request: Request):
                 query = query.where(Question.status.in_(["visible", "answered"]))
             items = []
             for q in db.scalars(query):
-                p = db.get(Participant, q.participant_id)
+                p = db.get(Participant, q.participant_id) if q.participant_id else None
                 votes = db.scalar(
                     select(func.count())
                     .select_from(Vote)
@@ -322,7 +324,8 @@ def qa(id: str, request: Request):
                         "text": q.text,
                         "status": q.status,
                         "highlighted": q.highlighted,
-                        "name": None if q.anonymous else p.nickname,
+                        "name": None if q.anonymous or not p else p.nickname,
+                        "fromHistory": q.source_ref is not None,
                         "votes": votes,
                         "mine": q.participant_id == pid,
                         "voted": db.get(Vote, (q.id, pid)) is not None,
@@ -349,6 +352,8 @@ def add_board(id: str, request: Request, data: dict):
     with Session.begin() as db:
         owned(db, id, host(request, db, True))
         room = db.scalar(select(Classroom).where(Classroom.id == id).with_for_update())
+        if room.state["status"] == "ended":
+            raise DomainError("SESSION_ENDED", 409)
         b = Board(session_id=id, title=title, moderation=bool(data.get("moderation")))
         db.add(b)
         db.flush()
@@ -434,7 +439,7 @@ async def websocket(id: str, ws: WebSocket):
             if not await run_in_threadpool(valid_identity, id, role, pid, credential):
                 await ws.close(code=4401)
                 break
-            if len(raw) > 16384:
+            if len(raw) > 65536:
                 await ws.close(code=4409)
                 break
             import json
@@ -462,3 +467,12 @@ async def websocket(id: str, ws: WebSocket):
         stop.set()
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+from .author_routes import install as install_authoring
+
+install_authoring(app, host)
+
+from .history import install as install_history
+
+install_history(app, host)

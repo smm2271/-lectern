@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     UniqueConstraint,
     Boolean,
+    LargeBinary,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -59,6 +60,7 @@ class Classroom(Base):
     code: Mapped[str] = mapped_column(String(10), unique=True)
     identity_mode: Mapped[str]
     manifest: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    native_document: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=0)
     state: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
@@ -137,7 +139,10 @@ class Question(Base):
     __tablename__ = "qa_questions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     board_id: Mapped[str] = mapped_column(ForeignKey("qa_boards.id"))
-    participant_id: Mapped[str] = mapped_column(ForeignKey("participants.id"))
+    participant_id: Mapped[str | None] = mapped_column(
+        ForeignKey("participants.id"), nullable=True
+    )
+    source_ref: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     text: Mapped[str]
     anonymous: Mapped[bool] = mapped_column(Boolean, default=True)
     status: Mapped[str] = mapped_column(default="visible")
@@ -152,3 +157,76 @@ class Vote(Base):
     participant_id: Mapped[str] = mapped_column(
         ForeignKey("participants.id"), primary_key=True
     )
+
+
+class Presentation(Base):
+    __tablename__ = "presentations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str]
+    head: Mapped[int] = mapped_column(Integer, default=1)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Revision(Base):
+    __tablename__ = "presentation_revisions"
+    __table_args__ = (UniqueConstraint("presentation_id", "number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    presentation_id: Mapped[str] = mapped_column(ForeignKey("presentations.id"))
+    number: Mapped[int]
+    document: Mapped[dict] = mapped_column(JSON)
+    message: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+
+
+class NamedSnapshot(Base):
+    __tablename__ = "presentation_snapshots"
+    __table_args__ = (UniqueConstraint("presentation_id", "name"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    presentation_id: Mapped[str] = mapped_column(ForeignKey("presentations.id"))
+    revision_id: Mapped[str] = mapped_column(ForeignKey("presentation_revisions.id"))
+    name: Mapped[str]
+
+
+class ChangeSet(Base):
+    __tablename__ = "presentation_changes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    presentation_id: Mapped[str] = mapped_column(ForeignKey("presentations.id"))
+    base: Mapped[int]
+    document: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(default="draft")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+
+
+class Asset(Base):
+    __tablename__ = "assets"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    presentation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("presentations.id"), nullable=True
+    )
+    staged_change_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    name: Mapped[str]
+    mime: Mapped[str]
+    hash: Mapped[str]
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class ApiToken(Base):
+    __tablename__ = "author_api_tokens"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str]
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class ExportJob(Base):
+    __tablename__ = "pdf_exports"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    revision_id: Mapped[str] = mapped_column(ForeignKey("presentation_revisions.id"))
+    status: Mapped[str] = mapped_column(default="queued")
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    result: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    error: Mapped[str | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
