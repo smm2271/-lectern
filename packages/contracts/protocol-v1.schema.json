@@ -1,0 +1,76 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "protocol": {
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Protocol",
+      "type": "integer"
+    },
+    "commandId": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Commandid",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "presentation.next",
+        "presentation.previous",
+        "presentation.goto",
+        "presentation.set_policy",
+        "session.end",
+        "timer.start",
+        "timer.pause",
+        "timer.resume",
+        "timer.reset",
+        "tool.offer",
+        "tool.force",
+        "tool.close",
+        "question.open",
+        "question.close",
+        "question.reveal",
+        "response.submit",
+        "qa.submit",
+        "qa.vote",
+        "qa.moderate",
+        "qa.highlight"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
+    "sessionId": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sessionid"
+    },
+    "baseVersion": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Baseversion"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    }
+  },
+  "required": ["protocol", "commandId", "type"],
+  "title": "CommandEnvelope",
+  "type": "object"
+}

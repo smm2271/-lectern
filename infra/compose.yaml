@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:18.0-alpine
+    environment:
+      POSTGRES_USER: lectern
+      POSTGRES_DB: lectern
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U lectern -d lectern"]
+      interval: 5s
+      retries: 15
+  migrate:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://lectern:${POSTGRES_PASSWORD}@db:5432/lectern
+    command: [uv, run, --no-sync, alembic, upgrade, head]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://lectern:${POSTGRES_PASSWORD}@db:5432/lectern
+      COOKIE_SECURE: "false"
+      ALLOWED_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+volumes:
+  postgres-data:
