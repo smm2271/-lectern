@@ -19,9 +19,9 @@
 
 | 階段  | 本輪狀態                                                          | 尚待事項                                                                     |
 | ----- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| P0    | 工作區、lockfiles、導航 fixtures、命令 JSON Schema、CI 配置已建立 | CI 尚未遠端執行，REST TS codegen 尚未建立                                    |
+| P0    | 工作區、lockfiles、導航 fixtures、命令 JSON Schema、CI 配置已建立 | REST TS codegen 尚未建立                                                     |
 | P1    | 登入、課堂、參與者、票證、基本權限已實作                          | 跨作者 session_hosts 授權與 API/MCP 程式憑證                                 |
-| P2    | 持久狀態、交易／去重、snapshot、重連、Core／React SDK 可用        | PostgreSQL 實測、完整 outbox dispatcher、跨來源 pairing                      |
+| P2    | 持久狀態、交易／去重、snapshot、重連、Core／React SDK 可用        | 完整 outbox dispatcher、跨來源 pairing                                       |
 | P3    | Lobby／三政策／Follow／OFFER／FORCE 可操作                        | 完整裝置／Safari 驗收                                                        |
 | P4    | Timer、單選投票／Quiz 後端欄位、Main Q&A；额外 Board API          | 更多 UI 設定、Q&A 開關、完整 Quiz 編輯與所有邊界驗收                         |
 | P5–P8 | 尚未實作                                                          | 原生編輯器、主題／版型、素材、版本／MCP、其他題型、白板／Chat、歷史載入、PDF |
@@ -32,8 +32,8 @@
 
 | 項目                | 結果與範圍                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
-| API pytest          | 15 passed、1 skipped；SQLite 一次性 DB                                                           |
-| PostgreSQL 併發測試 | 保留測試，因無法在環境切換系統使用者啟動 PostgreSQL，明確 skip                                   |
+| API pytest          | 本地 15 passed、1 skipped；初次 CI PostgreSQL 16 passed                                          |
+| PostgreSQL 併發測試 | 初次 GitHub CI 的 16 項後端測試通過，包含 PostgreSQL 併發測試                                    |
 | SDK Vitest          | 7 passed；共用導航、跳頁驗證、PROGRESSIVE 回跳、Controller 正式狀態                              |
 | TypeScript / Vite   | 全 workspace typecheck 與正式 build 通過                                                         |
 | Schema              | JSON Schema 與 Pydantic CommandEnvelope 一致                                                     |
@@ -47,7 +47,7 @@ Chromium 情境：登入／建立／加入；React Adapter PgDown 同步教師�
 
 ## 已知限制
 
-1. PostgreSQL row lock 的併發正確性尚未實测。CI 已配置專用 PostgreSQL，待使用者批准 push 後才會執行。
+1. PostgreSQL migration 與現有併發測試已在 GitHub CI 通過；容量目標及正式部署仍未驗收。
 2. 本輪 WebSocket 用每連線 150ms 的持久狀態查詢，按版本推送；event 與命令結果持久保存，但不是正式 outbox＋LISTEN/NOTIFY 派送器。不宣稱 50 人／3 課堂／300ms 目標達標。
 3. 同帳號多裝置 Host 可控制；跨作者的 Host 成員授權未完成。
 4. SDK 示例走同來源；跨來源配對票證流程未完成。
@@ -63,3 +63,7 @@ Chromium 情境：登入／建立／加入；React Adapter PgDown 同步教師�
 ## 本輪資料來源與版面核對
 
 重新讀取正式 Notion 規格並檢查目前 demo。已修正 viewport 字級、模式字級覆寫及手機比例變更造成的跑版。使用者已貼上共用來源「回應：保持簡報模式一致」全文；共用示例已統一為 1920×1080，135 組排版比對通過。具體來源、實作預設與原生 Renderer 後續限制見 [renderer-layout.md](renderer-layout.md)。
+
+## 首次遠端自動檢查
+
+使用者已授權推送至 implementation/local。2026-10-02 GitHub Actions run 36998473276：建置、SDK、Schema、Ruff、PostgreSQL migration 與 16 項後端測試通過；瀏覽器測試在強制計時器步驟逾時。測試連續送出需要 baseVersion 的絕對命令，未等待前一步的正式狀態確認。本輪改為等待「計時中」及「結束作答」後才發送下一個絕對操作，不放寬後端衝突檢查；失敗時也保存各模式截圖。
