@@ -10,7 +10,10 @@ import {
   type SessionState,
   type ToolView,
 } from "@lectern/presentation-core";
+import "@fontsource/noto-sans-tc/400.css";
+import "@fontsource/noto-sans-tc/700.css";
 import "./style.css";
+import { ExternalDemo } from "./ExternalDemo";
 const sample: PresentationManifest = {
   schemaVersion: 1,
   id: "lectern-demo",
@@ -57,6 +60,7 @@ async function api(path: string, body?: unknown) {
   return data;
 }
 type Snapshot = {
+  clockOffset?: number;
   state: SessionState;
   title: string;
   code: string | null;
@@ -104,7 +108,16 @@ function useRoom(id: string) {
       if (disposed) return;
       if (e.type === "session.snapshot" && e.version >= version.current) {
         version.current = e.version;
-        setSnap(e.payload);
+        setSnap({
+          ...e.payload,
+          clockOffset: Date.parse(e.serverTime) - Date.now(),
+        });
+      }
+      if (e.type === "command.ack" && e.version > version.current) {
+        version.current = e.version;
+        setSnap((previous) =>
+          previous ? { ...previous, state: e.payload.state } : previous,
+        );
       }
       if (e.type === "command.rejected") {
         setError(labels[e.payload.code] ?? e.payload.code);
@@ -153,7 +166,13 @@ function useRoom(id: string) {
   }, []);
   return { snap, online, error, setError, send };
 }
-function Timer({ timer }: { timer: SessionState["timer"] }) {
+function Timer({
+  timer,
+  serverOffset = 0,
+}: {
+  timer: SessionState["timer"];
+  serverOffset?: number;
+}) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 100);
@@ -161,7 +180,7 @@ function Timer({ timer }: { timer: SessionState["timer"] }) {
   }, []);
   const left =
     timer.status === "running" && timer.deadlineAt
-      ? Math.max(0, Date.parse(timer.deadlineAt) - now)
+      ? Math.max(0, Date.parse(timer.deadlineAt) - (now + serverOffset))
       : timer.remainingMs;
   return (
     <div className="clock">
@@ -663,7 +682,8 @@ function Tool({
   host: boolean;
   send: (type: string, payload?: unknown) => void;
 }) {
-  if (tool.type === "timer") return <Timer timer={snap.state.timer} />;
+  if (tool.type === "timer")
+    return <Timer timer={snap.state.timer} serverOffset={snap.clockOffset} />;
   if (tool.type === "question") {
     const run = snap.runs.find((r) => r.id === tool.instanceId);
     return run ? <Poll run={run} host={host} send={send} /> : <p>找不到題目</p>;
@@ -735,7 +755,7 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
         ) : snap.manifest && state.presentation ? (
           <Deck manifest={snap.manifest} position={state.presentation} />
         ) : (
-          <Timer timer={state.timer} />
+          <Timer timer={state.timer} serverOffset={snap.clockOffset} />
         )}
         <div className="display-status">
           <Badge online={online} /> {snap.title}
@@ -758,6 +778,14 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
             rel="noreferrer"
           >
             開啟投影
+          </a>
+          <a
+            className="button"
+            href={`/examples/react-deck?sessionId=${id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            SDK 示例
           </a>
         </div>
       </header>
@@ -952,7 +980,7 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
           </section>
           <section className="card">
             <h2>同步計時器</h2>
-            <Timer timer={state.timer} />
+            <Timer timer={state.timer} serverOffset={snap.clockOffset} />
             <label>
               分鐘
               <input
@@ -1209,6 +1237,21 @@ function App() {
   if (!ready) return <main className="page">正在準備…</main>;
   const path = location.pathname;
   const match = path.match(/^\/sessions\/([^/]+)\/(host|display|audience)$/);
+  if (path === "/examples/react-deck") {
+    const sessionId = new URLSearchParams(location.search).get("sessionId");
+    return (
+      <ExternalDemo
+        sessionId={sessionId}
+        ticket={async () => {
+          const t = await api(`/sessions/${sessionId}/ws-tickets`, {});
+          return {
+            ticket: t.ticket,
+            url: `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${t.path}`,
+          };
+        }}
+      />
+    );
+  }
   if (path.startsWith("/join"))
     return <JoinPage code={path.split("/")[2] ?? ""} />;
   if (match) {

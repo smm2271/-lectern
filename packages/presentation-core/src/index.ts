@@ -103,7 +103,8 @@ export class PresentationController {
   private dispatch(intent: NavigationIntent) {
     if (this.connected) {
       if (this.version < 0) throw Error("OFFLINE");
-      this.send?.(intent, this.version);
+      if (!this.send) throw Error("MISSING_TRANSPORT");
+      this.send(intent, this.version);
     } else {
       this.state = navigate(this.adapter.getManifest(), this.state, intent);
       void this.adapter.applyState(this.state, { source: "standalone" });
@@ -217,6 +218,7 @@ export class ClassroomClient {
       if (this.stopped) return;
       const ws = new WebSocket(`${url}?ticket=${encodeURIComponent(ticket)}`);
       this.socket = ws;
+      let recovered = false;
       ws.onopen = () => {
         this.retry = 0;
         this.status(true);
@@ -232,9 +234,11 @@ export class ClassroomClient {
         if (event.type === "command.ack" || event.type === "command.rejected")
           this.pending.delete(event.commandId!);
         for (const l of this.listeners) l(event);
-        if (event.type === "session.snapshot")
+        if (event.type === "session.snapshot" && !recovered) {
+          recovered = true;
           for (const [id, c] of this.pending)
             ws.send(JSON.stringify({ protocol: 1, commandId: id, ...c }));
+        }
       };
       ws.onclose = () => this.reconnect();
       ws.onerror = () => ws.close();
