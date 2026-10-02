@@ -76,6 +76,70 @@ def install(app, host):
             )
             return {"id": p.id, "revision": 1}
 
+    @app.post("/api/v1/presentation-bundles", status_code=201)
+    async def import_bundle(request: Request):
+        from .bundles import MAX_ZIP, inspect_bundle, bundle_document
+
+        with Session() as db:
+            owner = author(request, db, True)
+        payload = bytearray()
+        async for chunk in request.stream():
+            payload.extend(chunk)
+            if len(payload) > MAX_ZIP:
+                raise DomainError("BUNDLE_SIZE", 413)
+        metadata = inspect_bundle(bytes(payload))
+        title = request.query_params.get("title", "Web Presentation")
+        if not 1 <= len(title) <= 200:
+            raise DomainError("INVALID_TITLE")
+        with Session.begin() as db:
+            p = Presentation(id=uid(), owner_id=owner, title=title, head=1)
+            db.add(p)
+            db.flush()
+            asset = Asset(
+                id=uid(),
+                owner_id=owner,
+                presentation_id=p.id,
+                name=title + ".zip",
+                mime="application/zip",
+                hash=hashlib.sha256(payload).hexdigest(),
+                data=bytes(payload),
+            )
+            db.add(asset)
+            document = checked(bundle_document(asset.id, metadata))
+            db.add(
+                Revision(
+                    presentation_id=p.id,
+                    number=1,
+                    document=document,
+                    message="匯入 Web Bundle",
+                )
+            )
+            return {"id": p.id, "revision": 1}
+
+    @app.get("/api/v1/bundle-runtime/{aid}/{expires}/{signature}/{path:path}")
+    def bundle_content(aid: str, expires: int, signature: str, path: str):
+        from .bundles import verify_url, inspect_bundle, serve_file
+
+        verify_url(aid, expires, signature)
+        with Session() as db:
+            asset = db.get(Asset, aid)
+            if not asset or asset.mime != "application/zip" or asset.staged_change_id:
+                raise DomainError("NOT_FOUND", 404)
+            metadata = inspect_bundle(asset.data, verify_contents=False)
+            prefix = f"/api/v1/bundle-runtime/{aid}/{expires}/{signature}/"
+            content, mime = serve_file(asset.data, path, prefix, metadata["root"])
+            return Response(
+                content,
+                media_type=mime,
+                headers={
+                    "Access-Control-Allow-Origin": "*",
+                    "Cross-Origin-Resource-Policy": "cross-origin",
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "private, max-age=300",
+                    "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' http: https: blob:; style-src 'unsafe-inline' http: https:; img-src http: https: data: blob:; font-src http: https: data:; media-src http: https: blob:; connect-src http: https:; worker-src 'none'; frame-src 'none'; base-uri http: https:; form-action 'none'",
+                },
+            )
+
     @app.get("/api/v1/presentations/{pid}")
     def read(pid: str, request: Request, number: int | None = None):
         with Session() as db:
@@ -397,6 +461,8 @@ def install(app, host):
         with Session.begin() as db:
             p = owned_presentation(db, pid, author(request, db, True))
             r = revision(db, p, data.get("number"))
+            if r.document.get("runtime", {}).get("type") == "bundle":
+                raise DomainError("BUNDLE_PDF_UNSUPPORTED", 400)
             queued = list(
                 db.scalars(
                     select(ExportJob).where(

@@ -2,13 +2,13 @@
 
 ## 操作入口
 
-教師登入後開啟「簡報庫」（`/presentations`）。新增空白簡報，或上傳 HTML／Lectern JSON。編輯每頁 HTML、CSS、JavaScript；可新增、複製、刪除及重排頁面。原始 HTML 可執行程式，播放於無 `allow-same-origin` 的 sandbox iframe，不能讀取教師頁面 DOM 或 Cookie。
+教師登入後開啟「簡報庫」（`/presentations`）。新增空白簡報，或上傳 ZIP／HTML／Lectern JSON。原生簡報可編輯每頁 HTML、CSS、JavaScript，新增、複製、刪除及重排頁面。完整靜態 ZIP 使用獨立 Bundle Runtime，規格見 [簡報體驗](presentation-experience.md)。原始 HTML 可執行程式，播放於無 `allow-same-origin` 的 sandbox iframe，不能讀取教師頁面 DOM 或 Cookie。
 
 投影片永遠在 1920×1080 排版；Host、Display、Audience、編輯器預覽與 PDF 共用 `native_runtime.js`。播放 iframe 的 viewport 本身也是 1920×1080，外層只等比例縮放。預設中文字型由專案提供，PDF 工作程序內嵌相同字型。作者指定自己的字型時，請將字型上傳素材庫並於 CSS 使用 `asset://...`。
 
 「儲存修訂」保存完整文件；多裝置／Agent 基於同一修訂修改時，後寫者收到衝突，不覆寫前者。開課使用目前**已儲存**修訂的凍結副本，課堂不跟隨作者端修改。版本還原會建立新修訂；命名快照指向確切歷史修訂。簡報可重新命名、封存及解除封存。
 
-「更新預覽」載入目前草稿，滑桿切換 reveal step。「Reveal 群組」範例：
+「開啟預覽視窗 ↗」在獨立視窗即時呈現目前草稿，可拖到另一個螢幕；編輯、素材引用與投影片選擇會自動同步，滑桿切換 reveal step。此預覽不建立課堂。「Reveal 群組」範例：
 
 ```json
 [{ "selector": ".answer", "enter": 1, "exit": 3 }]
@@ -24,7 +24,7 @@
 
 素材可屬於單份簡報或共用庫，預設單檔上限 50 MiB；以 `asset://UUID` 在原始碼引用。Renderer 取得一小時有效的簽名 URL，課堂每 30 分鐘更新，不重啟頁面 JS。素材可預覽／重新命名；被歷史修訂、草稿或課堂引用者不能刪除。此版二進位資料保存於 PostgreSQL，尚未換成外部物件儲存及跨引用 blob 去重。
 
-「匯出 JSON」包含草稿及其素材，重新上傳會建立獨立簡報與新的素材引用；整包素材合計上限 50 MiB。HTML 匯入的相對檔案路徑請改成素材引用。PPTX／Keynote 不會自動轉成可編輯 HTML；外部 React 簡報仍使用既有 SDK。
+「匯出 JSON」包含草稿及其素材，重新上傳會建立獨立簡報與新的素材引用；整包素材合計上限 50 MiB。單一 HTML 匯入的相對檔案路徑請改成素材引用；完整 ZIP 匯入可保留原有檔案結構。PPTX／Keynote 不會自動轉成可編輯 HTML；任何框架的靜態簡報均可匯入 ZIP，使用 SDK Adapter 可精確同步導航與還原狀態。
 
 ## PDF
 

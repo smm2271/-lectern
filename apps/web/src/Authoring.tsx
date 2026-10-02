@@ -7,7 +7,8 @@ import {
   builtinThemes,
 } from "./AuthorTools";
 import { useEffect, useState } from "react";
-import { NativeRenderer, type NativeDocument } from "./NativeRenderer";
+import { useDetachedPreview } from "./DetachedPreview";
+import type { RuntimeDocument } from "./PresentationRuntime";
 type Api = (path: string, body?: any) => Promise<any>;
 const download = (name: string, value: any) => {
   const a = document.createElement("a");
@@ -21,7 +22,7 @@ const download = (name: string, value: any) => {
 export function Authoring({ api, id }: { api: Api; id?: string }) {
   const [decks, setDecks] = useState<any[]>([]),
     [record, setRecord] = useState<any>(null),
-    [doc, setDoc] = useState<NativeDocument | null>(null),
+    [doc, setDoc] = useState<RuntimeDocument | null>(null),
     [selected, setSelected] = useState(""),
     [tab, setTab] = useState("html"),
     [error, setError] = useState(""),
@@ -30,9 +31,17 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
     [assets, setAssets] = useState<any[]>([]),
     [snapshots, setSnapshots] = useState<any[]>([]),
     [globalAssets, setGlobalAssets] = useState(false),
-    [preview, setPreview] = useState<NativeDocument | null>(null),
     [step, setStep] = useState(0),
     [busy, setBusy] = useState(false);
+  const detached = useDetachedPreview({
+    id,
+    document: doc,
+    position: { slideId: selected, revealStep: step },
+    revision: record?.revision || 0,
+    title: record?.title || "",
+    api,
+    onError: setError,
+  });
   const refresh = async () => {
     if (id) {
       const r = await api("/presentations/" + id);
@@ -104,10 +113,10 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
             新增簡報
           </button>
           <label className="button">
-            上傳 HTML／Lectern JSON
+            上傳 ZIP／HTML／Lectern JSON
             <input
               type="file"
-              accept=".html,.htm,.json"
+              accept=".zip,.html,.htm,.json"
               onChange={(e) =>
                 action(async () => {
                   const f = e.target.files?.[0];
@@ -134,6 +143,116 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
       </main>
     );
   if (!doc || !slide) return <main className="page">正在載入…{error}</main>;
+  if (doc.runtime?.type === "bundle")
+    return (
+      <main className="page">
+        <WorkspaceNav active="library">
+          <button className="primary" onClick={detached.open}>
+            開啟預覽視窗 ↗
+          </button>
+        </WorkspaceNav>
+        <h1>{record.title}</h1>
+        <p>
+          Web Presentation Bundle · 修訂 {record.revision} · 入口{" "}
+          {doc.runtime.entry}
+        </p>
+        {error && (
+          <div className="alert" role="alert">
+            {error}
+          </div>
+        )}
+        <section className="card">
+          <h2>獨立簡報 Runtime</h2>
+          <p>
+            此簡報由完整網站套件執行。請在原始專案修改內容後重新 build，將新 ZIP
+            匯入簡報庫。
+          </p>
+          <label>
+            選擇投影片
+            <select
+              aria-label="選擇投影片"
+              value={selected}
+              onChange={(e) => {
+                setSelected(e.target.value);
+                setStep(0);
+              }}
+            >
+              {doc.slides.map((s, i) => (
+                <option key={s.id} value={s.id}>
+                  {i + 1}. {s.title || s.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            預覽步驟
+            <input
+              type="range"
+              min={0}
+              max={slide.revealSteps}
+              value={step}
+              onChange={(e) => setStep(Number(e.target.value))}
+            />
+          </label>
+          <div className="row">
+            <button className="primary" onClick={detached.open}>
+              開啟預覽視窗 ↗
+            </button>
+            <button
+              onClick={() =>
+                action(async () => {
+                  const r = await api("/sessions", {
+                    title: record.title,
+                    presentationId: id,
+                    revision: record.revision,
+                  });
+                  location.href = `/sessions/${r.id}/host`;
+                })
+              }
+            >
+              測試簡報（建立課堂）
+            </button>
+            <button
+              onClick={() =>
+                action(async () =>
+                  download(
+                    record.title + ".json",
+                    await api(`/presentations/${id}/package`, {
+                      document: doc,
+                    }),
+                  ),
+                )
+              }
+            >
+              匯出可攜 JSON
+            </button>
+            <button
+              onClick={() =>
+                action(async () => {
+                  const title = prompt("新名稱", record.title);
+                  if (title) {
+                    await api(`/presentations/${id}/manage`, {
+                      baseRevision: record.revision,
+                      title,
+                    });
+                    await refresh();
+                  }
+                })
+              }
+            >
+              重新命名
+            </button>
+          </div>
+          <p className="small">
+            {detached.isOpen ? "預覽已連線" : "獨立預覽不建立課堂或歷史記錄"}。
+            {doc.runtime.slideCountKnown
+              ? "頁碼依 lectern.json 設定"
+              : "此套件未提供頁碼，使用鍵盤步驟導覽"}
+            。
+          </p>
+        </section>
+      </main>
+    );
   return (
     <main className="page">
       <header className="topbar">
@@ -178,19 +297,14 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
         >
           用已儲存版本開課
         </button>
-        <button
-          onClick={() =>
-            action(async () => {
-              setPreview(
-                await api("/presentations/" + id + "/preview", {
-                  document: doc,
-                }),
-              );
-            })
-          }
-        >
-          更新預覽
+        <button className="primary" onClick={detached.open}>
+          開啟預覽視窗 ↗
         </button>
+        <span className="small">
+          {detached.isOpen
+            ? "預覽已連線，編輯內容將自動同步"
+            : "獨立預覽不會建立課堂"}
+        </span>
         <button
           onClick={() =>
             action(async () => {
@@ -368,12 +482,8 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
               <option value="every_step">每一步</option>
             </select>
           </label>
-          {preview && (
+          {detached.isOpen && (
             <>
-              <NativeRenderer
-                document={preview}
-                position={{ slideId: selected, revealStep: step }}
-              />
               <label>
                 預覽步驟
                 <input

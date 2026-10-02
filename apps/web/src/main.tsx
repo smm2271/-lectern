@@ -1,3 +1,6 @@
+import { DisplayStage, StudentStage } from "./ClassroomStages";
+import { DetachedPreview } from "./DetachedPreview";
+import "./stage.css";
 import { Brand, WorkspaceNav, Footer } from "./Design";
 import { PresentationDropzone } from "./PresentationImport";
 import { Drawing, Chat, SessionExtras } from "./Activities";
@@ -19,7 +22,7 @@ import "@fontsource/noto-sans-tc/700.css";
 import "./style.css";
 import "./design.css";
 import { Authoring } from "./Authoring";
-import { NativeRenderer } from "./NativeRenderer";
+import { PresentationRuntime } from "./PresentationRuntime";
 import { ExternalDemo } from "./ExternalDemo";
 import { SlideViewport } from "./SlideViewport";
 const sample: PresentationManifest = {
@@ -39,6 +42,18 @@ const sample: PresentationManifest = {
   },
 };
 const labels: Record<string, string> = {
+  INVALID_ZIP: "ZIP 格式無效，請重新壓縮 build 輸出目錄。",
+  BUNDLE_SIZE: "ZIP 檔案不可超過 25 MB。",
+  BUNDLE_EXPANDED_SIZE: "解壓後的套件不可超過 50 MB。",
+  BUNDLE_FILE_LIMIT: "套件最多支援 2,000 個檔案。",
+  INVALID_BUNDLE_PATH: "套件包含不安全的檔案路徑。",
+  INVALID_BUNDLE_FILE: "套件不支援加密檔案或符號連結。",
+  BUNDLE_ENTRY_MISSING: "套件找不到 index.html 或指定的入口檔案。",
+  AMBIGUOUS_BUNDLE_ENTRY: "套件有多個入口，請用 lectern.json 指定入口。",
+  INVALID_BUNDLE_CONFIG: "lectern.json 設定或套件資訊不正確。",
+  UNSUPPORTED_BUNDLE_PROTOCOL: "目前支援的 Bundle Protocol 版本為 1。",
+  BUNDLE_PDF_UNSUPPORTED:
+    "Web Bundle 請使用原始專案的匯出功能，目前不提供原生 PDF 匯出。",
   INVALID_CREDENTIALS: "帳號或密碼不正確",
   UNAUTHORIZED: "請先登入",
   FORBIDDEN: "你沒有操作權限",
@@ -54,14 +69,18 @@ const labels: Record<string, string> = {
 };
 let csrf = "";
 async function api(path: string, body?: unknown) {
+  const binary = body instanceof Blob;
   const r = await fetch("/api/v1" + path, {
     credentials: "include",
     method: body === undefined ? "GET" : "POST",
     headers:
       body === undefined
         ? {}
-        : { "content-type": "application/json", "x-csrf-token": csrf },
-    body: body === undefined ? undefined : JSON.stringify(body),
+        : {
+            "content-type": binary ? "application/zip" : "application/json",
+            "x-csrf-token": csrf,
+          },
+    body: body === undefined ? undefined : binary ? body : JSON.stringify(body),
   });
   const data = await r.json();
   if (!r.ok) throw Error(labels[data.code] ?? data.code ?? "請檢查輸入內容");
@@ -261,7 +280,7 @@ function Deck({
 }) {
   if (nativeDocument)
     return (
-      <NativeRenderer
+      <PresentationRuntime
         document={nativeDocument}
         position={position}
         mode={mode}
@@ -411,8 +430,10 @@ function Sessions() {
         <div>
           <section className="card create-card">
             <h2>
-              <span className="section-icon">▷</span>開始一堂課{" "}
-              <span className="badge">即刻建立</span>
+              <span className="section-icon" aria-hidden="true">
+                ▷
+              </span>
+              開始一堂課 <span className="badge">即刻建立</span>
             </h2>
             <form
               onSubmit={async (e) => {
@@ -660,7 +681,9 @@ function Poll({
   run,
   host,
   send,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   run: any;
   host: boolean;
   send: (type: string, payload?: unknown) => void;
@@ -694,7 +717,7 @@ function Poll({
                 : "")
             }
             key={i}
-            disabled={host || run.status !== "open"}
+            disabled={host || readOnly || run.status !== "open"}
             onClick={() =>
               run.definition.multiple
                 ? setChosen(
@@ -710,7 +733,7 @@ function Poll({
             {run.results && <b>{run.results.counts[i]} 票</b>}
           </button>
         ))}
-      {kind === "choice" && run.definition.multiple && !host && (
+      {kind === "choice" && run.definition.multiple && !host && !readOnly && (
         <button
           disabled={run.status !== "open" || !chosen.length}
           onClick={() => submit({ options: chosen })}
@@ -718,7 +741,7 @@ function Poll({
           送出多選
         </button>
       )}
-      {["open_text", "word_cloud"].includes(kind) && !host && (
+      {["open_text", "word_cloud"].includes(kind) && !host && !readOnly && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -738,7 +761,7 @@ function Poll({
           </button>
         </form>
       )}
-      {kind === "rating" && !host && (
+      {kind === "rating" && !host && !readOnly && (
         <>
           <label>
             評分 {rating}
@@ -758,7 +781,7 @@ function Poll({
           </button>
         </>
       )}
-      {kind === "ranking" && !host && (
+      {kind === "ranking" && !host && !readOnly && (
         <>
           <ol>
             {order.map((index, i) => (
@@ -854,7 +877,9 @@ function QABoard({
   host,
   send,
   version,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   id: string;
   host: boolean;
   send: (type: string, payload?: unknown) => void;
@@ -867,7 +892,18 @@ function QABoard({
   const [error, setError] = useState("");
   useEffect(() => {
     api(`/sessions/${id}/qa`)
-      .then(setBoards)
+      .then((boards) =>
+        setBoards(
+          readOnly
+            ? boards.map((board: any) => ({
+                ...board,
+                questions: board.questions.filter((q: any) =>
+                  ["visible", "answered"].includes(q.status),
+                ),
+              }))
+            : boards,
+        ),
+      )
       .catch((e) => setError(e.message));
   }, [id, version]);
   return (
@@ -906,7 +942,7 @@ function QABoard({
           </select>
         </label>
       )}
-      {!host && boards[0] && (
+      {!host && !readOnly && boards[0] && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -979,7 +1015,7 @@ function QABoard({
                 </small>
                 <div className="row">
                   <button
-                    disabled={!host && q.mine}
+                    disabled={readOnly || (!host && q.mine)}
                     onClick={() =>
                       send(host ? "qa.highlight" : "qa.vote", {
                         questionId: q.id,
@@ -1033,7 +1069,9 @@ function Tool({
   id,
   host,
   send,
+  readOnly = false,
 }: {
+  readOnly?: boolean;
   tool: ToolView;
   snap: Snapshot;
   id: string;
@@ -1043,10 +1081,34 @@ function Tool({
   if (tool.type === "timer")
     return <Timer timer={snap.state.timer} serverOffset={snap.clockOffset} />;
   if (tool.type === "question") {
-    const run = snap.runs.find((r) => r.id === tool.instanceId);
-    return run ? <Poll run={run} host={host} send={send} /> : <p>找不到題目</p>;
+    let run = snap.runs.find((r) => r.id === tool.instanceId);
+    if (run && readOnly) {
+      const show =
+        run.visibility === "live" ||
+        (run.visibility === "after_close" && run.status === "closed") ||
+        (run.visibility === "manual" && run.revealed);
+      run = {
+        ...run,
+        definition: { ...run.definition },
+        results: show ? run.results : undefined,
+      };
+      if (!(show && run.status === "closed")) {
+        delete run.definition.correctAnswer;
+        delete run.definition.explanation;
+      }
+    }
+    return run ? (
+      <Poll run={run} host={host} send={send} readOnly={readOnly} />
+    ) : (
+      <p>找不到題目</p>
+    );
   }
-  if (tool.type === "chat") return <Chat snap={snap} host={host} send={send} />;
+  if (tool.type === "chat")
+    return (
+      <div className={readOnly ? "public-tool" : ""}>
+        <Chat snap={snap} host={host} send={readOnly ? () => {} : send} />
+      </div>
+    );
   if (tool.type === "whiteboard")
     return (
       <Drawing
@@ -1057,7 +1119,13 @@ function Tool({
       />
     );
   return (
-    <QABoard id={id} host={host} send={send} version={snap.state.version} />
+    <QABoard
+      id={id}
+      host={host}
+      send={send}
+      version={snap.state.version}
+      readOnly={readOnly}
+    />
   );
 }
 function HostPage({ id, display = false }: { id: string; display?: boolean }) {
@@ -1111,35 +1179,39 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
     return <main className="page">此頁需要教師權限。</main>;
   if (display)
     return (
-      <main className="display">
-        {state.tools.forced ? (
+      <DisplayStage
+        snap={snap}
+        online={online}
+        error={error}
+        onError={setError}
+        qr={qr}
+        send={send}
+        deck={
+          snap.manifest && state.presentation ? (
+            <Deck
+              manifest={snap.manifest}
+              position={state.presentation}
+              nativeDocument={snap.nativeDocument}
+              mode="display"
+              onNavigate={(intent) =>
+                send("presentation." + intent.type, intent)
+              }
+            />
+          ) : (
+            <Timer timer={state.timer} serverOffset={snap.clockOffset} />
+          )
+        }
+        renderTool={(tool) => (
           <Tool
-            tool={state.tools.forced}
+            tool={tool}
             snap={snap}
             id={id}
-            host
+            host={false}
+            readOnly
             send={send}
           />
-        ) : snap.manifest && state.presentation ? (
-          <Deck
-            manifest={snap.manifest}
-            position={state.presentation}
-            nativeDocument={snap.nativeDocument}
-            mode={display ? "display" : "host"}
-            onNavigate={
-              display
-                ? undefined
-                : (intent) => send("presentation." + intent.type, intent)
-            }
-          />
-        ) : (
-          <Timer timer={state.timer} serverOffset={snap.clockOffset} />
         )}
-        <div className="display-status">
-          <Badge online={online} /> {snap.title}
-        </div>
-        <Alert error={error} />
-      </main>
+      />
     );
   return (
     <main className="page console-page">
@@ -1243,7 +1315,10 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
           </section>
           <section className="card" id="interactions">
             <h2>
-              <span className="section-icon">◇</span>發起即時投票
+              <span className="section-icon" aria-hidden="true">
+                ◇
+              </span>
+              發起即時投票
             </h2>
             <form
               onSubmit={async (e) => {
@@ -1372,7 +1447,10 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
           </section>
           <section className="card timer-card">
             <h2>
-              <span className="section-icon">◷</span>同步計時器
+              <span className="section-icon" aria-hidden="true">
+                ◷
+              </span>
+              同步計時器
             </h2>
             <Timer timer={state.timer} serverOffset={snap.clockOffset} />
             <label>
@@ -1531,124 +1609,49 @@ function AudiencePage({ id }: { id: string }) {
       ? opened
       : null);
   return (
-    <main className="audience">
-      <header className="topbar audience-header">
-        <div className="student-identity">
-          <Brand />
-          <div>
-            <strong>{snap.title}</strong>
-            <span className="small">
-              {follow ? "跟隨講師" : "自行瀏覽"} ·{" "}
-              {snap.state.status === "ended" ? "已結束" : "課堂進行中"}
-            </span>
-          </div>
-        </div>
-        <div className="row">
-          <Badge online={online} />
-          <span className="badge">課堂代碼 {snap.code || "—"}</span>
-        </div>
-      </header>
-      <Alert error={error} />
-      {active ? (
-        <section className={forced ? "forced-tool" : "floating-tool"}>
-          {!forced && (
-            <button
-              className="close"
-              aria-label="關閉工具"
-              onClick={() => setOpened(null)}
-            >
-              ×
-            </button>
-          )}
-          <Tool tool={active} snap={snap} id={id} host={false} send={send} />
-        </section>
-      ) : snap.manifest && pos ? (
-        <Deck
-          manifest={snap.manifest}
-          position={pos}
-          nativeDocument={snap.nativeDocument}
-          mode="audience"
-          onNavigate={navigateLocal}
+    <StudentStage
+      snap={snap}
+      online={online}
+      error={error}
+      onError={setError}
+      id={id}
+      send={send}
+      position={pos}
+      follow={follow}
+      onFollow={() => setFollow(true)}
+      onNavigate={navigateLocal}
+      active={active}
+      onClose={() => setOpened(null)}
+      onOpen={setOpened}
+      offered={offered}
+      onDismiss={(key) => setDismissed((list) => [...list, key])}
+      deck={
+        snap.manifest && pos ? (
+          <Deck
+            manifest={snap.manifest}
+            position={pos}
+            nativeDocument={snap.nativeDocument}
+            mode="audience"
+            onNavigate={navigateLocal}
+          />
+        ) : null
+      }
+      qa={
+        <QABoard
+          id={id}
+          host={false}
+          send={send}
+          version={snap.state.version}
         />
-      ) : (
-        <div className="card">
-          <h1>你已加入課堂。</h1>
-          <p>工具開啟時，會在這裡通知你。</p>
-          <QABoard
-            id={id}
-            host={false}
-            send={send}
-            version={snap.state.version}
-          />
-        </div>
+      }
+      poll={(run) => <Poll run={run} host={false} send={send} />}
+      renderTool={(tool) => (
+        <Tool tool={tool} snap={snap} id={id} host={false} send={send} />
       )}
-      {!forced && snap.manifest && (
-        <nav className="row audience-nav">
-          <button
-            disabled={snap.state.navigationPolicy === "LOCKED"}
-            onClick={() => navigateLocal("previous")}
-          >
-            ← 上一步
-          </button>
-          <button className="primary" onClick={() => setFollow(true)}>
-            回到講師目前位置
-          </button>
-          <button
-            disabled={snap.state.navigationPolicy === "LOCKED"}
-            onClick={() => navigateLocal("next")}
-          >
-            下一步 →
-          </button>
-        </nav>
-      )}
-      {!forced && offered.length > 0 && (
-        <div className="notifications">
-          {offered.map((t) => (
-            <div className="notice" key={t.instanceId}>
-              <span>
-                講師提供了
-                {t.type === "timer"
-                  ? "計時器"
-                  : t.type === "question"
-                    ? "投票"
-                    : "問答"}
-                檢視
-              </span>
-              <button onClick={() => setOpened(t)}>開啟</button>
-              <button
-                aria-label="收起通知"
-                onClick={() => setDismissed((a) => [...a, t.instanceId])}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <button
-        className="qa-access"
-        onClick={() => {
-          const qa = snap.state.tools.offered.find((t) => t.type === "qa");
-          if (qa) setOpened(qa);
-          else location.hash = "questions";
-        }}
-      >
-        課堂問答
-      </button>
-      {!forced && (
-        <details id="questions" open>
-          <summary>查看課堂問答</summary>
-          <QABoard
-            id={id}
-            host={false}
-            send={send}
-            version={snap.state.version}
-          />
-        </details>
-      )}
-    </main>
+    />
   );
 }
+
 function App() {
   const [ready, setReady] = useState(false);
   const [logged, setLogged] = useState(false);
@@ -1663,6 +1666,8 @@ function App() {
   }, []);
   if (!ready) return <main className="page">正在準備…</main>;
   const path = location.pathname;
+  if (/^\/presentations\/[^/]+\/preview-view$/.test(path))
+    return logged ? <DetachedPreview /> : <Login />;
   if (path === "/presentations" || path.startsWith("/presentations/"))
     return logged ? <Authoring api={api} id={path.split("/")[2]} /> : <Login />;
   const match = path.match(/^\/sessions\/([^/]+)\/(host|display|audience)$/);

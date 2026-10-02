@@ -40,14 +40,16 @@ const assert = require("node:assert/strict");
     await a.goto(base + "/join/" + code);
     await a.getByRole("button", { name: "跟隨講師", exact: true }).click();
     await a.waitForURL("**/audience?mode=follow");
-    await a.getByText("● 已連線", { exact: true }).waitFor();
+    await a
+      .getByText("● 已連線", { exact: true })
+      .waitFor({ state: "attached" });
     await sdk.goto(base + "/examples/react-deck?sessionId=" + sessionId);
     await sdk.getByText("已接入課堂", { exact: true }).waitFor();
     await sdk.keyboard.press("PageDown");
     await a.locator(".slide footer").filter({ hasText: "步驟 1" }).waitFor();
     await h.locator(".slide footer").filter({ hasText: "步驟 1" }).waitFor();
     await h.getByRole("button", { name: "自由瀏覽", exact: true }).click();
-    await a.getByRole("button", { name: "下一步 →", exact: true }).click();
+    await a.getByRole("button", { name: "→", exact: true }).click();
     await a.locator(".slide footer").filter({ hasText: "步驟 2" }).waitFor();
     await h.getByRole("button", { name: "強制跟隨", exact: true }).click();
     await a.locator(".slide footer").filter({ hasText: "步驟 1" }).waitFor();
@@ -61,7 +63,7 @@ const assert = require("node:assert/strict");
       })
       .getByRole("button", { name: "強制", exact: true })
       .click();
-    await a.locator(".forced-tool .clock").waitFor();
+    await a.locator(".stage-fullscreen-layer .clock").waitFor();
     await h
       .locator("section.card")
       .filter({
@@ -74,7 +76,7 @@ const assert = require("node:assert/strict");
     await h.getByRole("button", { name: "開始作答", exact: true }).click();
     await h.getByRole("button", { name: "結束作答", exact: true }).waitFor();
     await h.getByRole("button", { name: "強制檢視", exact: true }).click();
-    await a.locator(".forced-tool .poll").waitFor();
+    await a.locator(".stage-fullscreen-layer .poll").waitFor();
     await a.getByRole("button", { name: "B 有點理解" }).click();
     await a.getByText("共 1 人作答", { exact: true }).waitFor();
     await h.evaluate(() => document.fonts.ready);
@@ -250,11 +252,16 @@ const assert = require("node:assert/strict");
     await h.getByLabel("修訂說明").fill("瀏覽器驗證");
     await h.getByRole("button", { name: "儲存修訂", exact: true }).click();
     await h.getByText("修訂 2", { exact: true }).waitFor();
-    await h.getByRole("button", { name: "更新預覽", exact: true }).click();
+    const previewEvent = h.waitForEvent("popup");
     await h
+      .getByRole("button", { name: "開啟預覽視窗 ↗", exact: true })
+      .click();
+    const livePreview = await previewEvent;
+    await livePreview
       .frameLocator('iframe[title="原生投影片"]')
       .getByText("固定畫布測試", { exact: true })
       .waitFor();
+    await livePreview.close();
     await h.getByRole("button", { name: "產生 PDF", exact: true }).click();
     await h.getByRole("link", { name: "下載 PDF", exact: true }).waitFor();
     const pdfResponse = await hostContext.request.get(
@@ -321,10 +328,37 @@ const assert = require("node:assert/strict");
       }
     assert.equal((await nativeGeometry(a)).mode, "audience");
     assert.equal((await nativeGeometry(display)).mode, "display");
-    await h
+    // Restore the desktop interaction viewport after the geometry matrix.
+    for (const page of [h, a, display])
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    await h.evaluate(() => window.scrollTo(0, 0));
+    await h.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    const nativeNext = h
       .frameLocator('iframe[title="原生投影片"]')
-      .getByRole("button", { name: "下一步", exact: true })
-      .click();
+      .getByRole("button", { name: "下一步", exact: true });
+    await nativeNext.evaluate((el) =>
+      el.addEventListener("click", () => (el.dataset.clicked = "true")),
+    );
+    // Map logical iframe coordinates to the transformed canvas explicitly.
+    const canvasBox = await h.locator(".slide-canvas").boundingBox();
+    const target = await nativeNext.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await h.mouse.click(
+      canvasBox.x + (target.x * canvasBox.width) / 1920,
+      canvasBox.y + (target.y * canvasBox.height) / 1080,
+    );
+    assert.equal(
+      await nativeNext.getAttribute("data-clicked"),
+      "true",
+      "Native SDK button must receive the physical click",
+    );
     await a
       .frameLocator('iframe[title="原生投影片"]')
       .getByText("逐步顯示", { exact: true })
@@ -360,11 +394,11 @@ const assert = require("node:assert/strict");
     });
     await h.getByRole("button", { name: "強制聊天檢視", exact: true }).click();
     await a
-      .locator(".forced-tool")
+      .locator(".stage-fullscreen-layer")
       .getByLabel("訊息", { exact: true })
       .fill("学生端訊息");
     await a
-      .locator(".forced-tool")
+      .locator(".stage-fullscreen-layer")
       .getByRole("button", { name: "傳送訊息", exact: true })
       .click();
     await h.getByText("学生端訊息", { exact: true }).waitFor();
@@ -383,11 +417,9 @@ const assert = require("node:assert/strict");
       .first()
       .waitFor();
     await h.getByText("新增其他題型／Quiz（測驗）", { exact: true }).click();
-    const builder = h
-      .locator("details")
-      .filter({
-        has: h.getByText("新增其他題型／Quiz（測驗）", { exact: true }),
-      });
+    const builder = h.locator("details").filter({
+      has: h.getByText("新增其他題型／Quiz（測驗）", { exact: true }),
+    });
     await builder
       .getByLabel("題型", { exact: true })
       .selectOption("word_cloud");
@@ -395,11 +427,9 @@ const assert = require("node:assert/strict");
     await builder
       .getByRole("button", { name: "建立待開始題目", exact: true })
       .click();
-    const poll = h
-      .locator(".poll")
-      .filter({
-        has: h.getByRole("heading", { name: "文字雲驗證", exact: true }),
-      });
+    const poll = h.locator(".poll").filter({
+      has: h.getByRole("heading", { name: "文字雲驗證", exact: true }),
+    });
     await poll.getByRole("button", { name: "開始作答", exact: true }).click();
     await poll.getByRole("button", { name: "結束作答", exact: true }).waitFor();
     await poll
@@ -407,11 +437,11 @@ const assert = require("node:assert/strict");
       .getByRole("button", { name: "強制檢視", exact: true })
       .click();
     await a
-      .locator(".forced-tool")
+      .locator(".stage-fullscreen-layer")
       .getByLabel("你的回答", { exact: true })
       .fill("Lectern");
     await a
-      .locator(".forced-tool")
+      .locator(".stage-fullscreen-layer")
       .getByRole("button", { name: "送出回答", exact: true })
       .click();
     await poll.getByText("共 1 人作答", { exact: true }).waitFor();

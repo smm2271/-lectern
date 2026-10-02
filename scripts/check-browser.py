@@ -1,11 +1,12 @@
 """啟動隔離測試服務，執行真實 Chromium 端到端檢查。"""
 
-import os, subprocess, sys, tempfile, time, secrets, urllib.request
+import os, subprocess, sys, tempfile, time, secrets, urllib.request, shutil
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as temp:
     env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
     env["DATABASE_URL"] = env.get(
         "E2E_DATABASE_URL", "sqlite:///" + str(Path(temp) / "e2e.db")
     )
@@ -14,7 +15,10 @@ with tempfile.TemporaryDirectory() as temp:
     env["SEED_PASSWORD"] = secrets.token_urlsafe(24)
     env["E2E_PASSWORD"] = env["SEED_PASSWORD"]
     env["E2E_URL"] = "http://127.0.0.1:5173"
-    env["NATIVE_FONT_DIR"] = str(root / "apps/web/node_modules/@fontsource/noto-sans-tc/files")
+    env["E2E_PYTHON"] = sys.executable
+    env["NATIVE_FONT_DIR"] = str(
+        root / "apps/web/node_modules/@fontsource/noto-sans-tc/files"
+    )
     print(
         "Browser test database:",
         "PostgreSQL"
@@ -35,7 +39,7 @@ with tempfile.TemporaryDirectory() as temp:
     logs = []
     try:
         for command, cwd, name in [
-            ([sys.executable,"-m","app.pdf_worker"],root/"apps/api","pdf-worker"),
+            ([sys.executable, "-m", "app.pdf_worker"], root / "apps/api", "pdf-worker"),
             (
                 [
                     sys.executable,
@@ -53,19 +57,18 @@ with tempfile.TemporaryDirectory() as temp:
             ),
             (
                 [
-                    "pnpm",
-                    "--filter",
-                    "@lectern/web",
-                    "exec",
-                    "vite",
+                    shutil.which("node") or "node",
+                    str(root / "apps/web/node_modules/vite/bin/vite.js"),
                     "--host",
                     "127.0.0.1",
                 ],
-                root,
+                root / "apps/web",
                 "web",
             ),
         ]:
-            log = open(Path(temp) / (name + ".log"), "w+")
+            log = open(
+                Path(temp) / (name + ".log"), "w+", encoding="utf-8", errors="replace"
+            )
             logs.append(log)
             processes.append(
                 subprocess.Popen(command, cwd=cwd, env=env, stdout=log, stderr=log)
@@ -79,9 +82,16 @@ with tempfile.TemporaryDirectory() as temp:
                     time.sleep(0.1)
             else:
                 raise RuntimeError("Server did not start: " + url)
-        subprocess.run(
-            ["node", "scripts/e2e.cjs"], cwd=root, env=env, check=True, timeout=180
-        )
+        for script in env.get(
+            "E2E_SCRIPTS", "scripts/e2e.cjs,scripts/experience-e2e.cjs"
+        ).split(","):
+            subprocess.run(
+                [shutil.which("node") or "node", script],
+                cwd=root,
+                env=env,
+                check=True,
+                timeout=240,
+            )
     except Exception:
         for log in logs:
             log.flush()

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NativeRenderer } from "./NativeRenderer";
+import { PresentationRuntime } from "./PresentationRuntime";
 type Send = (type: string, payload?: any) => void;
 type Api = (path: string, body?: any) => Promise<any>;
 export function Drawing({
@@ -93,7 +93,7 @@ export function Drawing({
       )}
       <div className="drawing-canvas">
         {board.slideId && snap.nativeDocument && (
-          <NativeRenderer
+          <PresentationRuntime
             document={snap.nativeDocument}
             position={position}
             mode={host ? "host" : "audience"}
@@ -456,7 +456,11 @@ export function SessionExtras({
               新增空白白板
             </button>
             <button
-              disabled={!snap.nativeDocument || snap.state.status === "ended"}
+              disabled={
+                !snap.nativeDocument ||
+                snap.manifest?.capabilities.annotation === false ||
+                snap.state.status === "ended"
+              }
               onClick={() =>
                 send("drawing.create", {
                   boardId: crypto.randomUUID(),

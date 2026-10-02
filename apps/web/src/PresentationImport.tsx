@@ -2,6 +2,14 @@ import { useState, type DragEvent } from "react";
 
 type Api = (path: string, body?: any) => Promise<any>;
 export async function importPresentation(file: File, api: Api) {
+  if (/\.zip$/i.test(file.name)) {
+    if (file.size > 25 * 1024 * 1024) throw Error("ZIP 檔案不可超過 25 MB。");
+    return api(
+      "/presentation-bundles?title=" +
+        encodeURIComponent(file.name.replace(/\.zip$/i, "")),
+      file,
+    );
+  }
   const text = await file.text();
   if (/\.json$/i.test(file.name)) {
     const parsed = JSON.parse(text);
@@ -67,13 +75,13 @@ export function PresentationDropzone({
       <span className="upload-symbol" aria-hidden="true">
         ⇧
       </span>
-      <strong>上傳 HTML / Lectern JSON</strong>
+      <strong>上傳 ZIP / HTML / Lectern JSON</strong>
       <p>拖放簡報檔至此處，或選擇檔案匯入教學空間。</p>
       <label className="button upload-input">
         {busy ? "正在匯入…" : "選擇檔案"}
         <input
           type="file"
-          accept=".html,.htm,.json"
+          accept=".zip,.html,.htm,.json"
           disabled={busy}
           onChange={(e) => {
             void upload(e.target.files?.[0]);

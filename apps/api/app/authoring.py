@@ -46,7 +46,41 @@ def checked(document):
     d = copy.deepcopy(document)
     if not isinstance(d, dict) or d.get("schemaVersion") != 1:
         raise DomainError("INVALID_DOCUMENT")
-    if d.get("canvas") != {"width": 1920, "height": 1080}:
+    runtime = d.get("runtime")
+    if runtime is None:
+        d.pop("runtime", None)
+    if runtime is not None:
+        from .bundles import safe_path
+
+        if (
+            not isinstance(runtime, dict)
+            or runtime.get("type") != "bundle"
+            or not isinstance(runtime.get("asset"), str)
+            or not re.fullmatch(r"asset://[\w-]+", runtime.get("asset", ""))
+            or runtime.get("protocolVersion") != 1
+        ):
+            raise DomainError("INVALID_BUNDLE_CONFIG")
+        safe_path(runtime.get("entry"))
+        if not isinstance(runtime.get("root", ""), str):
+            raise DomainError("INVALID_BUNDLE_CONFIG")
+        if runtime.get("root"):
+            safe_path(runtime["root"].rstrip("/"))
+        if not isinstance(d.get("slides"), list) or any(
+            not isinstance(s, dict) for s in d["slides"]
+        ):
+            raise DomainError("INVALID_SLIDES")
+        if runtime.get("slides") != [
+            {"id": s.get("id"), "revealSteps": s.get("revealSteps", 0)}
+            for s in d.get("slides", [])
+        ]:
+            raise DomainError("INVALID_BUNDLE_CONFIG")
+        canvas = d.get("canvas")
+        if not isinstance(canvas, dict) or any(
+            type(canvas.get(k)) is not int or not 320 <= canvas[k] <= 7680
+            for k in ("width", "height")
+        ):
+            raise DomainError("INVALID_CANVAS")
+    elif d.get("canvas") != {"width": 1920, "height": 1080}:
         raise DomainError("INVALID_CANVAS")
     d.setdefault("theme", {"name": "預設", "css": "", "js": "", "layouts": []})
     d.setdefault("pdfPolicy", "final")
@@ -196,6 +230,31 @@ def validate_assets(db, owner, pid, document, change_id=None):
         ):
             raise DomainError("ASSET_FORBIDDEN", 403)
 
+    if document.get("runtime", {}).get("type") == "bundle":
+        from .bundles import inspect_bundle
+
+        runtime = document["runtime"]
+        a = db.get(Asset, runtime["asset"].removeprefix("asset://"))
+        if a.mime != "application/zip":
+            raise DomainError("INVALID_BUNDLE_FILE")
+        metadata = inspect_bundle(a.data)
+        if (
+            any(
+                runtime.get(k) != metadata[k]
+                for k in (
+                    "entry",
+                    "root",
+                    "canvas",
+                    "slides",
+                    "protocolVersion",
+                    "keyboard",
+                    "slideCountKnown",
+                )
+            )
+            or document["canvas"] != metadata["canvas"]
+        ):
+            raise DomainError("INVALID_BUNDLE_CONFIG")
+
 
 def save(db, p, base, document, message):
     if isinstance(base, bool) or not isinstance(base, int) or base != p.head:
@@ -342,6 +401,13 @@ def asset_url(aid):
 
 def render_document(document, origin):
     d = copy.deepcopy(document)
+    if d.get("runtime", {}).get("type") == "bundle":
+        from .bundles import bundle_url
+        from urllib.parse import quote
+
+        d["runtime"]["url"] = bundle_url(
+            d["runtime"]["asset"].removeprefix("asset://")
+        ) + quote(d["runtime"]["entry"])
     text = json.dumps(d)
     text = re.sub(r"asset://([\w-]+)", lambda m: asset_url(m[1]), text)
     return json.loads(text)
@@ -360,7 +426,7 @@ def native_manifest(pid, number, document):
             "goto": True,
             "reveal": True,
             "audienceRender": True,
-            "annotation": True,
+            "annotation": document.get("runtime", {}).get("type") != "bundle",
         },
     }
 

@@ -5,7 +5,15 @@ export const SLIDE_WIDTH = 1920;
 export const SLIDE_HEIGHT = 1080;
 
 /** Same logical layout in every mode; only the enclosing UI is responsive. */
-export function SlideViewport({ children }: { children: ReactNode }) {
+export function SlideViewport({
+  children,
+  width = SLIDE_WIDTH,
+  height = SLIDE_HEIGHT,
+}: {
+  children: ReactNode;
+  width?: number;
+  height?: number;
+}) {
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -17,16 +25,20 @@ export function SlideViewport({ children }: { children: ReactNode }) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const scale = Math.min(size.width / SLIDE_WIDTH, size.height / SLIDE_HEIGHT);
+  const scale = Math.min(size.width / width, size.height / height);
   return (
-    <div className="slide-viewport" ref={viewport}>
+    <div
+      className="slide-viewport"
+      ref={viewport}
+      style={{ aspectRatio: `${width} / ${height}` }}
+    >
       <div
         className="slide-canvas"
         style={{
-          width: SLIDE_WIDTH,
-          height: SLIDE_HEIGHT,
-          left: (size.width - SLIDE_WIDTH * scale) / 2,
-          top: (size.height - SLIDE_HEIGHT * scale) / 2,
+          width,
+          height,
+          left: (size.width - width * scale) / 2,
+          top: (size.height - height * scale) / 2,
           transform: `scale(${scale})`,
           visibility: scale > 0 ? "visible" : "hidden",
         }}

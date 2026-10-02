@@ -31,7 +31,7 @@ export function NativeRenderer({
   const serialized = JSON.stringify(document);
   const src = useMemo(() => {
     const data = serialized.replace(/</g, "\\u003c");
-    return `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}${baseCss}</style><style id="global-style"></style><style id="theme-style"></style><style id="layout-style"></style><style id="slide-style"></style></head><body><main id="slide"></main><script>${runtimeSource}\nlet channel;window.addEventListener('message',e=>{if(e.source!==parent||e.data?.type!=='lectern:init'||channel||!e.ports[0])return;channel=e.ports[0];const paint=lecternBoot(${data},${JSON.stringify(mode)},message=>channel.postMessage(message));channel.onmessage=e=>{if(e.data?.type==='state')paint(e.data);if(e.data?.type==='assets')paint.updateDocument(e.data.document)};channel.postMessage({type:'ready'})});</script></body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><style>${fontCss}${baseCss}</style><style id="global-style"></style><style id="theme-style"></style><style id="layout-style"></style><style id="slide-style"></style></head><body><main id="slide"></main><script>${runtimeSource}\nlet channel,lastActivity=0;for(const type of ['pointermove','pointerdown','keydown'])window.addEventListener(type,()=>{if(Date.now()-lastActivity>500){lastActivity=Date.now();channel?.postMessage({type:'activity'})}});window.addEventListener('message',e=>{if(e.source!==parent||e.data?.type!=='lectern:init'||channel||!e.ports[0])return;channel=e.ports[0];const paint=lecternBoot(${data},${JSON.stringify(mode)},message=>channel.postMessage(message));channel.onmessage=e=>{if(e.data?.type==='state')paint(e.data);if(e.data?.type==='assets')paint.updateDocument(e.data.document)};channel.postMessage({type:'ready'})});</script></body></html>`;
   }, [serialized.replace(/expires=\d+&signature=[a-f0-9]+/g, "signed"), mode]);
   const latest = useRef({ position, classroom, onNavigate });
   latest.current = { position, classroom, onNavigate };
@@ -65,6 +65,8 @@ export function NativeRenderer({
                   position: latest.current.position,
                   classroom: latest.current.classroom,
                 });
+              if (e.data?.type === "activity")
+                window.dispatchEvent(new Event("lectern:activity"));
               if (e.data?.type === "error") setError(e.data.message);
               if (
                 e.data?.type === "navigate" &&

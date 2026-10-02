@@ -23,6 +23,14 @@ export interface PresentationAdapter {
   ): void | Promise<void>;
   subscribeIntent(listener: (intent: NavigationIntent) => void): () => void;
   destroy(): void;
+  getPresenterNotes?(position: PresentationState): string;
+}
+
+/** Register an adapter in a Lectern static-bundle iframe (protocol v1). */
+export function connectBundleAdapter(adapter: PresentationAdapter): () => void {
+  const bridge = (globalThis as any).LecternBundle;
+  if (!bridge?.register) throw Error("LECTERN_BUNDLE_RUNTIME_REQUIRED");
+  return bridge.register(adapter);
 }
 export type SessionState = {
   schemaVersion: 1;
