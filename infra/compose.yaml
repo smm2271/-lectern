@@ -34,6 +34,17 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+  pdf-worker:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://lectern:${POSTGRES_PASSWORD}@db:5432/lectern
+    command: [uv, run, --no-sync, python, -m, app.pdf_worker]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
   web:
     build:
       context: ..
