@@ -77,6 +77,10 @@ const assert = require("node:assert/strict");
     .filter({ hasText: "步驟 1" })
     .waitFor();
   const sizes = [
+    { width: 1920, height: 1080 },
+    { width: 1366, height: 1024 },
+    { width: 393, height: 852 },
+    { width: 2560, height: 1440 },
     { width: 1440, height: 1000 },
     { width: 1024, height: 768 },
     { width: 768, height: 1024 },
@@ -92,12 +96,12 @@ const assert = require("node:assert/strict");
       const c = canvas.getBoundingClientRect(),
         v = viewport.getBoundingClientRect();
       const expected = Math.min(
-        viewport.clientWidth / 1280,
-        viewport.clientHeight / 720,
+        viewport.clientWidth / 1920,
+        viewport.clientHeight / 1080,
       );
       return (
         c.width > 0 &&
-        Math.abs(c.width - expected * 1280) < 0.1 &&
+        Math.abs(c.width - expected * 1920) < 0.1 &&
         c.left >= v.left - 1 &&
         c.right <= v.right + 1 &&
         c.top >= v.top - 1 &&
@@ -106,7 +110,7 @@ const assert = require("node:assert/strict");
     });
     return page.locator(".slide").evaluate((slide) => {
       const s = slide.getBoundingClientRect(),
-        scale = s.width / 1280;
+        scale = s.width / 1920;
       const rect = (r) => [
         (r.x - s.x) / scale,
         (r.y - s.y) / scale,
@@ -127,7 +131,7 @@ const assert = require("node:assert/strict");
     });
   };
   const closeGeometry = (actual, expected) => {
-    assert.deepEqual(actual.size, [1280, 720]);
+    assert.deepEqual(actual.size, [1920, 1080]);
     assert.deepEqual(actual.accessibleName, expected.accessibleName);
     for (const key of ["bounds", "lines"]) {
       const compare = (a, b) => {
@@ -145,7 +149,7 @@ const assert = require("node:assert/strict");
     }
     for (const [x, y, w, height] of actual.bounds) {
       assert.ok(
-        x >= 0 && y >= 0 && x + w <= 1281 && y + height <= 721,
+        x >= 0 && y >= 0 && x + w <= 1921 && y + height <= 1081,
         "slide content clipped",
       );
     }
@@ -204,8 +208,8 @@ const assert = require("node:assert/strict");
           "FORCE 計時器／恢復簡報",
           "投票送出及結果同步",
           "學生重新載入恢復",
-          "三模式、五種尺寸固定畫布與文字換行一致",
-          "React SDK 示例五種尺寸排版一致",
+          "三模式、九種尺寸固定畫布與文字換行一致",
+          "React SDK 示例九種尺寸排版一致",
         ],
         sessionId,
         consoleErrors: errors,

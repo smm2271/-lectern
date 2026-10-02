@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-// Implementation default for the current demo; not a new product decision.
-export const SLIDE_WIDTH = 1280;
-export const SLIDE_HEIGHT = 720;
+// Renderer invariant: fixed slide coordinates; viewport changes only scale.
+export const SLIDE_WIDTH = 1920;
+export const SLIDE_HEIGHT = 1080;
 
 /** Same logical layout in every mode; only the enclosing UI is responsive. */
 export function SlideViewport({ children }: { children: ReactNode }) {

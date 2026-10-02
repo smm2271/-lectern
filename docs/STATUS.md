@@ -38,7 +38,7 @@
 | TypeScript / Vite   | 全 workspace typecheck 與正式 build 通過                                                         |
 | Schema              | JSON Schema 與 Pydantic CommandEnvelope 一致                                                     |
 | Alembic             | SQLite upgrade → downgrade → upgrade 通過；另成功產生 PostgreSQL offline SQL，非 PostgreSQL 實跑 |
-| Chromium            | 8 個端到端情境通過；三模式五尺寸排版／換行比對，沒有 pageerror                                   |
+| Chromium            | 8 個端到端情境通過；三模式九尺寸排版／換行比對，沒有 pageerror                                   |
 | 語法／未定義名稱    | Ruff E9/F63/F7/F82 檢查通過                                                                      |
 | 畫面                | 實際截圖檢視，中文字型已隨 build 提供，不依賴外部 Google Fonts                                   |
 | Git                 | 本地每項變更提交，待最終審核；未推送                                                             |
@@ -62,4 +62,4 @@ Chromium 情境：登入／建立／加入；React Adapter PgDown 同步教師�
 
 ## 本輪資料來源與版面核對
 
-重新讀取正式 Notion 規格並檢查目前 demo。已修正 viewport 字級、模式字級覆寫及手機比例變更造成的跑版。新加入的「保持簡報模式一致」對話尚未能取得完整內容；不宣稱已逐項核對新對話。具體來源、實作預設與原生 Renderer 後續限制見 [renderer-layout.md](renderer-layout.md)。
+重新讀取正式 Notion 規格並檢查目前 demo。已修正 viewport 字級、模式字級覆寫及手機比例變更造成的跑版。使用者已貼上共用來源「回應：保持簡報模式一致」全文；共用示例已統一為 1920×1080，135 組排版比對通過。具體來源、實作預設與原生 Renderer 後續限制見 [renderer-layout.md](renderer-layout.md)。
