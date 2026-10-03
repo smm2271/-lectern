@@ -8,6 +8,7 @@ import {
 } from "./AuthorTools";
 import { useEffect, useState } from "react";
 import { useDetachedPreview } from "./DetachedPreview";
+import { ShareButton } from "./Sharing";
 import type { RuntimeDocument } from "./PresentationRuntime";
 type Api = (path: string, body?: any) => Promise<any>;
 const download = (name: string, value: any) => {
@@ -131,12 +132,21 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
         {error && <p role="alert">{error}</p>}
         <div className="grid">
           {decks.map((d) => (
-            <a className="card" href={"/presentations/" + d.id} key={d.id}>
-              <h2>{d.title}</h2>
-              <p>
-                修訂 {d.revision} {d.archived ? "· 已封存" : ""}
-              </p>
-            </a>
+            <article className="card library-card" key={d.id}>
+              <a href={"/presentations/" + d.id}>
+                <h2>{d.title}</h2>
+                <p>
+                  修訂 {d.revision} {d.archived ? "· 已封存" : ""}
+                </p>
+              </a>
+              <ShareButton
+                id={d.id}
+                revision={d.revision}
+                title={d.title}
+                archived={d.archived}
+                api={api}
+              />
+            </article>
           ))}
         </div>
         <AgentTokens api={api} />
@@ -147,6 +157,12 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
     return (
       <main className="page">
         <WorkspaceNav active="library">
+          <ShareButton
+            id={id}
+            revision={record.revision}
+            title={record.title}
+            api={api}
+          />
           <button className="primary" onClick={detached.open}>
             開啟預覽視窗 ↗
           </button>
@@ -266,6 +282,12 @@ export function Authoring({ api, id }: { api: Api; id?: string }) {
         </div>
       )}
       <div className="row">
+        <ShareButton
+          id={id}
+          revision={record.revision}
+          title={record.title}
+          api={api}
+        />
         <button disabled={busy} onClick={() => action(save)}>
           儲存修訂
         </button>

@@ -1,5 +1,6 @@
 import { DisplayStage, StudentStage } from "./ClassroomStages";
 import { DetachedPreview } from "./DetachedPreview";
+import { SharedPresentation } from "./Sharing";
 import "./stage.css";
 import { Brand, WorkspaceNav, Footer } from "./Design";
 import { PresentationDropzone } from "./PresentationImport";
@@ -42,6 +43,11 @@ const sample: PresentationManifest = {
   },
 };
 const labels: Record<string, string> = {
+  SHARE_UNAVAILABLE: "分享連結不存在、已撤銷或已到期。",
+  SHARE_COPY_DISABLED: "原作者未開放複製此簡報。",
+  PRESENTATION_ARCHIVED: "已封存的簡報無法分享。",
+  INVALID_SHARE_OPTIONS: "請檢查分享版本與連結期限。",
+  ASSET_PACKAGE_TOO_LARGE: "簡報素材總大小不可超過 50 MB。",
   INVALID_ZIP: "ZIP 格式無效，請重新壓縮 build 輸出目錄。",
   BUNDLE_SIZE: "ZIP 檔案不可超過 25 MB。",
   BUNDLE_EXPANDED_SIZE: "解壓後的套件不可超過 50 MB。",
@@ -407,7 +413,13 @@ function Login() {
           e.preventDefault();
           try {
             await api("/auth/login", { username, password });
-            location.href = "/sessions";
+            const destination = new URLSearchParams(location.search).get(
+              "returnTo",
+            );
+            location.href =
+              destination && /^\/share\/[A-Za-z0-9_-]{43}$/.test(destination)
+                ? destination
+                : "/sessions";
           } catch (e) {
             setError((e as Error).message);
           }
@@ -1712,6 +1724,9 @@ function App() {
   }, []);
   if (!ready) return <main className="page">正在準備…</main>;
   const path = location.pathname;
+  const share = path.match(/^\/share\/([^/]+)$/);
+  if (share)
+    return <SharedPresentation token={share[1]} logged={logged} api={api} />;
   if (/^\/presentations\/[^/]+\/preview-view$/.test(path))
     return logged ? <DetachedPreview /> : <Login />;
   if (path === "/presentations" || path.startsWith("/presentations/"))

@@ -226,6 +226,13 @@ def serve_file(data, name, prefix, root=""):
 
         text = re.sub(r"""(["'`(])/(?!/)([^\s"'`)<]*)""", scoped, text)
         if extension == ".html":
+            # Valid HTML may use unquoted resource attributes as well.
+            text = re.sub(
+                r"""(\b(?:src|href|poster)\s*=\s*)/(?!/)([^\s"'`=<>]+)""",
+                scoped,
+                text,
+                flags=re.I,
+            )
             metadata = inspect_bundle(data, verify_contents=False)
             bridge = (
                 Path(__file__)

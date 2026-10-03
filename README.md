@@ -11,6 +11,7 @@ HTML 原生簡報與課堂即時互動平台。原有課堂核心與本輪新增
 - LOCKED 強制跟隨、FREE 自由瀏覽、PROGRESSIVE 依目前進度瀏覽。
 - HTML／CSS／JS 編輯、HTML／JSON 上傳、簡報管理、主題／版型／Detach、素材庫。
 - 不可變修訂、命名快照、版本還原、Agent MCP 與原子批次修改。
+- 已儲存簡報的分享連結、免登入觀看、期限／撤銷與其他教師獨立複製。
 - 固定 1920×1080 原生引擎、Reveal 群組、轉場及獨立工作程序 PDF 匯出。
 - 單選／多選／文字雲／評分／文字／排序／Quiz、四種結果可見性、Q&A。
 - 白板／投影片註記、聊天及預覽後選擇載入歷史課堂。
@@ -84,6 +85,7 @@ apps/api/.venv/bin/python scripts/check-browser.py
 
 新功能操作與格式限制見 [docs/authoring.md](docs/authoring.md)；站點更新見 [docs/upgrading.md](docs/upgrading.md)。
 簡報套件規格、SDK 接入與舞台／預覽操作見 [docs/presentation-experience.md](docs/presentation-experience.md)。
+分享連結與教師複製操作見 [docs/sharing.md](docs/sharing.md)。
 
 目前 WS 使用單程序的提交後通知，正常更新讀取持久 Event 並推送角色專屬狀態；閒置連線不輪詢 snapshot。重連可依 lastVersion 補送事件，缺漏時回退完整快照。部署必須維持單 API instance／單 worker；跨程序 LISTEN/NOTIFY 尚未實作。身份每 30 秒及每個命令重新驗證，題目期限由獨立到期任務處理。細節見 [docs/realtime.md](docs/realtime.md)。SQLite 僅供測試，本地瀏覽器檢查不能替代 PostgreSQL、正式部署或 Safari 裝置驗收。
 

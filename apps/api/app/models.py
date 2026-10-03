@@ -1,4 +1,5 @@
 import uuid
+import secrets
 from datetime import datetime, timezone
 from sqlalchemy import (
     String,
@@ -177,6 +178,21 @@ class Revision(Base):
     document: Mapped[dict] = mapped_column(JSON)
     message: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+
+
+class PresentationShare(Base):
+    __tablename__ = "presentation_shares"
+    id: Mapped[str] = mapped_column(
+        String(64), primary_key=True, default=lambda: secrets.token_urlsafe(32)
+    )
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("presentation_revisions.id"), index=True
+    )
+    title: Mapped[str]
+    allow_copy: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class NamedSnapshot(Base):

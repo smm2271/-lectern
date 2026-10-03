@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory() as temp:
             else:
                 raise RuntimeError("Server did not start: " + url)
         for script in env.get(
-            "E2E_SCRIPTS", "scripts/e2e.cjs,scripts/experience-e2e.cjs"
+            "E2E_SCRIPTS", "scripts/e2e.cjs,scripts/experience-e2e.cjs,scripts/sharing-e2e.cjs"
         ).split(","):
             subprocess.run(
                 [shutil.which("node") or "node", script],

@@ -40,6 +40,10 @@ def install(app, host):
             return token.owner_id
         return host(request, db, mutation)
 
+    from .sharing import install as install_sharing
+
+    install_sharing(app, author)
+
     @app.get("/api/v1/presentations")
     def listing(request: Request):
         with Session() as db:
@@ -181,6 +185,17 @@ def install(app, host):
                 p.title = data["title"]
             if "archived" in data:
                 p.archived = bool(data["archived"])
+                if p.archived:
+                    from .models import PresentationShare
+
+                    for share in db.scalars(
+                        select(PresentationShare)
+                        .join(Revision)
+                        .where(Revision.presentation_id == p.id)
+                    ):
+                        share.revoked_at = share.revoked_at or datetime.now(
+                            timezone.utc
+                        )
             return {
                 **save(db, p, p.head, revision(db, p).document, "更新簡報管理資訊"),
                 "archived": p.archived,

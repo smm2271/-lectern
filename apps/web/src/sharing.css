@@ -1,0 +1,34 @@
+.share-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+.share-dialog .stage-layer {
+  width: min(580px, 100%);
+}
+.share-option {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 18px 0;
+}
+.share-option input {
+  width: auto;
+  margin: 0;
+}
+.share-link {
+  border-top: 1px solid #ddd;
+  padding: 16px 0;
+}
+.share-link input {
+  font-size: 13px;
+}
+.share-link .row {
+  margin-top: 12px;
+}
+.library-card > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  margin-bottom: 16px;
+}

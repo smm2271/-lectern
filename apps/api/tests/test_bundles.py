@@ -54,6 +54,19 @@ def test_nested_entry_and_scoped_resources():
     assert b'import "./chunk.js"' in js
 
 
+def test_unquoted_html_resource_attributes_are_scoped():
+    data = archive(
+        {
+            "index.html": "<script type=module src=/assets/main.js></script><link rel=stylesheet href=/assets/main.css>",
+            "assets/main.js": "window.loaded=true",
+            "assets/main.css": "body{}",
+        }
+    )
+    html, _ = serve_file(data, "index.html", "/scoped/")
+    assert b"src=/scoped/assets/main.js" in html
+    assert b"href=/scoped/assets/main.css" in html
+
+
 @pytest.mark.parametrize(
     "name",
     [
