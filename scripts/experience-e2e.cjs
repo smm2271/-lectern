@@ -110,7 +110,7 @@ function zip(files) {
       "release/index.html":
         '<html><head><link rel="stylesheet" href="/assets/main.css"></head><body><h1 id="bundle-title"></h1><button id="bundle-next">SDK next</button><img src="/assets/pic.svg"><script type="module" src="/assets/main.js"></script></body></html>',
       "release/assets/main.css":
-        "body{margin:0;background:#143b30;color:white;font-family:Arial}h1{position:absolute;left:120px;top:160px;font-size:80px}button{position:absolute;left:120px;top:400px}img{position:absolute;left:900px;top:100px;width:100px}",
+        "body{margin:0;background:#143b30;color:white;font-family:Arial}h1{position:absolute;left:120px;top:160px;font-size:80px}button{position:absolute;left:120px;top:400px;font-size:32px;padding:16px 24px}img{position:absolute;left:900px;top:100px;width:100px}",
       "release/assets/pic.svg":
         '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="#0071e3"/></svg>',
       "release/assets/chunk.js": 'export const title="SDK slide ";',
@@ -158,6 +158,13 @@ function zip(files) {
         original(event);
       };
     });
+    await editor.getByText("講者備註：Presenter only").waitFor();
+    await editor.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
     const canvasBox = await editor.locator(".slide-canvas").boundingBox();
     const target = await hf.locator("#bundle-next").evaluate((el) => {
       const r = el.getBoundingClientRect();

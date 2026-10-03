@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   navigate,
   allowedPosition,
   PresentationController,
+  ClassroomClient,
   type PresentationAdapter,
   type PresentationManifest,
 } from "./index";
@@ -65,4 +66,61 @@ it("connected controller sends intents without speculative state and suppresses 
   c.applyServer({ slideId: "end", revealStep: 1 }, 0);
   expect(applied).toBe(1);
   c.destroy();
+});
+
+it("reconnects from the last applied event and resends pending commands after replay", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const sockets: any[] = [];
+  class FakeSocket {
+    static OPEN = 1;
+    readyState = 1;
+    onopen: any;
+    onmessage: any;
+    onclose: any;
+    onerror: any;
+    sent: string[] = [];
+    constructor(public url: string) {
+      sockets.push(this);
+    }
+    send(data: string) {
+      this.sent.push(data);
+    }
+    close() {
+      this.onclose?.();
+    }
+  }
+  vi.stubGlobal("WebSocket", FakeSocket);
+  const client = new ClassroomClient(async () => ({
+    ticket: "ticket",
+    url: "ws://local/room",
+  }));
+  const emit = (ws: any, type: string, version: number) =>
+    ws.onmessage({
+      data: JSON.stringify({ protocol: 1, type, version, payload: {} }),
+    });
+  try {
+    await client.connect();
+    expect(sockets[0].url).not.toContain("lastVersion");
+    sockets[0].onopen();
+    emit(sockets[0], "session.snapshot", 5);
+    client.command("presentation.next");
+    const original = sockets[0].sent[0];
+    emit(sockets[0], "command.ack", 7); // An ack alone is not an applied event checkpoint.
+    sockets[0].close();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sockets[1].url).toContain("lastVersion=5");
+    sockets[1].onopen();
+    emit(sockets[1], "session.state", 6);
+    expect(sockets[1].sent).toHaveLength(0);
+    emit(sockets[1], "session.ready", 6);
+    expect(sockets[1].sent).toEqual([original]);
+    emit(sockets[1], "session.ready", 6);
+    expect(sockets[1].sent).toHaveLength(1);
+  } finally {
+    client.close();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
 });

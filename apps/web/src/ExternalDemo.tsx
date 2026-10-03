@@ -132,7 +132,7 @@ export function ExternalDemo({
     });
     transport.current = c;
     const unsub = c.subscribe((e) => {
-      if (e.type === "session.snapshot") {
+      if (e.type === "session.snapshot" || e.type === "session.state") {
         if (
           e.payload.manifest?.id !== manifest.id ||
           e.payload.manifest?.revision !== manifest.revision
@@ -147,6 +147,10 @@ export function ExternalDemo({
       }
       if (e.type === "command.ack" && e.payload.state.presentation)
         controller.applyServer(e.payload.state.presentation, e.version);
+      if (e.type === "session.ready") {
+        controller.applyServer(controller.readState(), e.version);
+        setConnected(true);
+      }
       if (e.type === "command.rejected") setError(e.payload.code);
     });
     void c.connect();

@@ -120,6 +120,7 @@ function useRoom(id: string) {
   useEffect(() => {
     let disposed = false;
     version.current = -1;
+    native.current = null;
     const c = new ClassroomClient(
       async () => {
         const t = await api(`/sessions/${id}/ws-tickets`, {});
@@ -134,12 +135,22 @@ function useRoom(id: string) {
     );
     client.current = c;
     let nativeKey = "";
+    let resolvingKey = "";
+    let resolvingDocument: Promise<any> | null = null;
     const acceptSnapshot = async (value: any, serverTime?: string) => {
       const key = value.nativeDocument
         ? value.manifest.id + ":" + value.manifest.revision
         : "";
       if (key !== nativeKey) {
-        native.current = key ? await api(`/sessions/${id}/native`) : null;
+        if (resolvingKey !== key || !resolvingDocument) {
+          resolvingKey = key;
+          resolvingDocument = key
+            ? api(`/sessions/${id}/native`)
+            : Promise.resolve(null);
+        }
+        const document = await resolvingDocument;
+        if (disposed || key !== resolvingKey) return;
+        native.current = document;
         nativeKey = key;
       }
       if (disposed || value.state.version < version.current) return;
@@ -170,7 +181,10 @@ function useRoom(id: string) {
     );
     const unsub = c.subscribe((e) => {
       if (disposed) return;
-      if (e.type === "session.snapshot" && e.version >= version.current) {
+      if (
+        (e.type === "session.snapshot" || e.type === "session.state") &&
+        e.version >= version.current
+      ) {
         void acceptSnapshot(e.payload, e.serverTime).catch((e) =>
           setError(e.message),
         );
@@ -259,10 +273,50 @@ function Timer({
             running: "計時中",
             paused: "已暫停",
             finished: "時間到",
-          }[timer.status]
+          }[
+            timer.status === "running" && left === 0 ? "finished" : timer.status
+          ]
         }
       </span>
     </div>
+  );
+}
+function TimerPauseButton({
+  timer,
+  serverOffset,
+  ended,
+  send,
+}: {
+  timer: SessionState["timer"];
+  serverOffset: number;
+  ended: boolean;
+  send: (type: string) => void;
+}) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (timer.status !== "running" || !timer.deadlineAt) return;
+    const deadline = Date.parse(timer.deadlineAt) - serverOffset;
+    const timeout = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, deadline - Date.now()) + 1,
+    );
+    return () => clearTimeout(timeout);
+  }, [timer.status, timer.deadlineAt, serverOffset]);
+  const finished =
+    timer.status === "running" &&
+    timer.deadlineAt &&
+    Date.parse(timer.deadlineAt) <= now + serverOffset;
+  return (
+    <button
+      disabled={
+        ended || !!finished || !["running", "paused"].includes(timer.status)
+      }
+      onClick={() =>
+        send(timer.status === "running" ? "timer.pause" : "timer.resume")
+      }
+    >
+      {timer.status === "paused" ? "繼續" : "暫停"}
+    </button>
   );
 }
 function Deck({
@@ -1472,20 +1526,12 @@ function HostPage({ id, display = false }: { id: string; display?: boolean }) {
               >
                 開始
               </button>
-              <button
-                disabled={
-                  ended || !["running", "paused"].includes(state.timer.status)
-                }
-                onClick={() =>
-                  send(
-                    state.timer.status === "running"
-                      ? "timer.pause"
-                      : "timer.resume",
-                  )
-                }
-              >
-                {state.timer.status === "paused" ? "繼續" : "暫停"}
-              </button>
+              <TimerPauseButton
+                timer={state.timer}
+                serverOffset={snap.clockOffset || 0}
+                ended={ended}
+                send={send}
+              />
               <button disabled={ended} onClick={() => send("timer.reset")}>
                 重設
               </button>

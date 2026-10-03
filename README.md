@@ -85,6 +85,6 @@ apps/api/.venv/bin/python scripts/check-browser.py
 新功能操作與格式限制見 [docs/authoring.md](docs/authoring.md)；站點更新見 [docs/upgrading.md](docs/upgrading.md)。
 簡報套件規格、SDK 接入與舞台／預覽操作見 [docs/presentation-experience.md](docs/presentation-experience.md)。
 
-目前 WS 每 150ms 讀取持久狀態並依版本推送角色專屬快照；不是規劃中的 outbox＋LISTEN/NOTIFY 完整派送器。SQLite 僅供測試，本地瀏覽器檢查不能替代 PostgreSQL、正式部署或 Safari 裝置驗收。
+目前 WS 使用單程序的提交後通知，正常更新讀取持久 Event 並推送角色專屬狀態；閒置連線不輪詢 snapshot。重連可依 lastVersion 補送事件，缺漏時回退完整快照。部署必須維持單 API instance／單 worker；跨程序 LISTEN/NOTIFY 尚未實作。身份每 30 秒及每個命令重新驗證，題目期限由獨立到期任務處理。細節見 [docs/realtime.md](docs/realtime.md)。SQLite 僅供測試，本地瀏覽器檢查不能替代 PostgreSQL、正式部署或 Safari 裝置驗收。
 
 規劃與驗收詳見 [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)、[docs/STATUS.md](docs/STATUS.md)。

@@ -9,4 +9,4 @@ RUN uv sync --project /srv/apps/api --frozen --no-dev
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 RUN uv run --project /srv/apps/api --no-sync playwright install --with-deps chromium
 WORKDIR /srv/apps/api
-CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]

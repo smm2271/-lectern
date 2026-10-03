@@ -200,6 +200,7 @@ export class ClassroomClient {
   private stopped = true;
   private retry = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastVersion: number | null = null;
   private listeners = new Set<(e: RealtimeEvent) => void>();
   private pending = new Map<
     string,
@@ -224,7 +225,11 @@ export class ClassroomClient {
     try {
       const { ticket, url } = await this.ticket();
       if (this.stopped) return;
-      const ws = new WebSocket(`${url}?ticket=${encodeURIComponent(ticket)}`);
+      const resume =
+        this.lastVersion === null ? "" : `&lastVersion=${this.lastVersion}`;
+      const ws = new WebSocket(
+        `${url}?ticket=${encodeURIComponent(ticket)}${resume}`,
+      );
       this.socket = ws;
       let recovered = false;
       ws.onopen = () => {
@@ -239,10 +244,16 @@ export class ClassroomClient {
           return;
         }
         if (event.protocol !== 1) return;
+        if (event.type === "session.snapshot" || event.type === "session.state")
+          this.lastVersion = event.version;
         if (event.type === "command.ack" || event.type === "command.rejected")
           this.pending.delete(event.commandId!);
         for (const l of this.listeners) l(event);
-        if (event.type === "session.snapshot" && !recovered) {
+        if (
+          (event.type === "session.snapshot" ||
+            event.type === "session.ready") &&
+          !recovered
+        ) {
           recovered = true;
           for (const [id, c] of this.pending)
             ws.send(JSON.stringify({ protocol: 1, commandId: id, ...c }));
@@ -278,6 +289,7 @@ export class ClassroomClient {
     this.socket?.close();
     this.socket = null;
     this.pending.clear();
+    this.lastVersion = null;
     this.status(false);
   }
 }

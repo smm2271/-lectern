@@ -22,14 +22,16 @@ Host、Audience 身分由後端認證決定，不接受訊息中的自宣告角�
 共同欄位：protocol、type、sessionId、version、serverTime、payload；命令結果另有 commandId。
 
 - `session.snapshot`：角色專屬完整課堂狀態與目前題目資料。
+- `session.state`：持久 Event 的角色專屬 state、runs 與課堂／簡報描述。nativeDocument 是是否有原生文件的指示值，描述改變時由正式 native API 載入文件；一般更新沿用現有渲染器與素材。
+- `session.ready`：重連補送完成，才開始重送尚未確認的命令。
 - `command.ack`：操作已在 DB 提交，包含確定的新 state。Host 立即更新版本，避免連續操作落後。
 - `command.rejected`：code 與角色可見 snapshot。前端顯示錯誤並重新定位。
 
-目前 runtime state 每 150ms 查詢；只有 version／到期狀態改變才透過 WS 發送。持久 event 與 command result 在同一交易保存，但尚未完成正式 outbox dispatcher。不要把本階段描述成已完成 LISTEN/NOTIFY、多 worker 派送或效能驗證。
+持久 Event 與 command result 在同一交易保存，SQLAlchemy after_commit 才通知程序內訂閱者；回滾不通知。連線被喚醒後依 sequence 補送 Event，正常同步不呼叫 snapshot。通知可以合併，事件仍由 DB 排序提供。這是單 worker 實作，尚未完成跨程序 LISTEN/NOTIFY、正式 outbox dispatcher 或容量驗收。
 
 ## 重連
 
-先經 API 取得 30 秒單次 WS ticket。連線後取得 snapshot；已送出但未確認的命令使用相同 ID 重送，後端去重。尚未送出的离線操作不排隊。更小的版本忽略；SDK 示例與控制台共用此規則。
+先經 API 取得 30 秒單次 WS ticket。第一次連線取得 snapshot；後續連線在 URL 加上 `lastVersion`（最後套用的 snapshot／state 版本），依序補送後收到 ready。每批最多 128 筆，連續補送至目前版本；版本越界、缺漏或舊格式事件時改送 snapshot。ack 不當作事件補送檢查點。已送出但未確認的命令使用相同 ID 重送，後端去重。尚未送出的離線操作不排隊。更小的版本忽略；SDK 示例與控制台共用此規則。
 
 ## 結果資料
 

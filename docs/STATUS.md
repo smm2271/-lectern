@@ -18,6 +18,8 @@
 
 SQLite migration upgrade／downgrade／upgrade 與 PostgreSQL offline SQL 可驗證 schema 生成；本地沒有 Docker／PostgreSQL daemon，不能代替真實映像及 PostgreSQL 併發驗證。既有核心 PostgreSQL 測試曾於 CI 通過，本輪新增項目需於推送後重新確認 CI。
 
-不宣稱完成整份規劃 V1。跨來源 SDK pairing、跨作者 Host、細分 Agent scopes、外部物件儲存／blob 去重、正式 outbox、容量目標與 iPad／Safari／簡報筆仍待實作或驗收。WS 仍每連線 150ms 查詢持久快照。
+不宣稱完成整份規劃 V1。跨來源 SDK pairing、跨作者 Host、細分 Agent scopes、外部物件儲存／blob 去重、正式 outbox、容量目標與 iPad／Safari／簡報筆仍待實作或驗收。WS 已改為單 worker 的提交後通知與 Event 補送，移除每連線 150ms 快照輪詢；跨程序通知尚未實作。詳見 [realtime.md](realtime.md)。
 
 可上傳 HTML／Lectern JSON；PPTX／Keynote 不會自動轉成可編輯 HTML。素材目前保存在 DB。播放使用 opaque sandbox，未配置專用 Renderer 網域；PDF 阻擋遠端資源，需要素材庫或內嵌來源。工具數量、復原、聊天展示及匯出限制見 [authoring.md](authoring.md)，部署見 [upgrading.md](upgrading.md)。
+
+即時同步重構驗證：API 52 passed／3 skipped、核心 8 項測試、完整建置、既有 12 項 Chromium 情境與 Presentation Experience 情境均通過。3 項跳過為 PostgreSQL 專屬測試；尚未進行正式 PostgreSQL 容量驗收或多 worker 驗證。

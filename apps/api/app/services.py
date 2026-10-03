@@ -17,6 +17,7 @@ from .models import (
 from pydantic import ValidationError
 from .activities import public_tools
 from .authoring import playback_document
+from .notifier import notifier  # Installs transaction hooks for every publish caller.
 from .domain import (
     DomainError,
     navigation,
@@ -64,13 +65,33 @@ def publish(db, room, state):
     room.version += 1
     state["version"] = room.version
     room.state = state
+    deadlines_changed = (
+        any(isinstance(item, QuestionRun) for item in db.new | db.dirty | db.deleted)
+        or state["status"] == "ended"
+    )
+    db.flush()
+    runs = load_runs(db, room.id)
     db.add(
         Event(
             session_id=room.id,
             sequence=room.version,
-            payload={"type": "session.state", "payload": state},
+            payload={
+                "type": "session.state",
+                "payload": public_tools(state),
+                "runs": runs,
+                "metadata": {
+                    "title": room.title,
+                    "code": room.code,
+                    "identityMode": room.identity_mode,
+                    "manifest": room.manifest,
+                    "nativeDocument": bool(room.native_document),
+                },
+            },
         )
     )
+    db.info.setdefault("published_sessions", set()).add(room.id)
+    if deadlines_changed:
+        db.info["deadlines_changed"] = True
 
 
 def new_room(db, user, data):
@@ -115,61 +136,75 @@ def new_room(db, user, data):
     return room
 
 
-def run_projection(db, run, role, participant=None):
-    definition = copy.deepcopy(run.definition)
+def load_runs(db, session_id):
+    runs = db.scalars(
+        select(QuestionRun)
+        .where(QuestionRun.session_id == session_id)
+        .order_by(QuestionRun.id)
+    ).all()
+    answers = {run.id: [] for run in runs}
+    if runs:
+        for response in db.scalars(
+            select(Response).where(Response.run_id.in_(answers))
+        ):
+            answers[response.run_id].append(
+                {"participantId": response.participant_id, "answer": response.answer}
+            )
+    from .activities import aggregate
+
+    return [
+        {
+            "id": run.id,
+            "definition": run.definition,
+            "status": run.status,
+            "visibility": run.visibility,
+            "revealed": run.revealed,
+            "deadlineAt": run.deadline_at.isoformat() if run.deadline_at else None,
+            "results": aggregate(
+                run.definition, [row["answer"] for row in answers[run.id]]
+            ),
+            "answers": {row["participantId"]: row["answer"] for row in answers[run.id]},
+        }
+        for run in runs
+    ]
+
+
+def run_projection(run, role, participant=None):
+    definition = copy.deepcopy(run["definition"])
     show = (
         role == "host"
-        or (run.visibility == "live")
-        or (run.visibility == "after_close" and run.status == "closed")
-        or (run.visibility == "manual" and run.revealed)
+        or (run["visibility"] == "live")
+        or (run["visibility"] == "after_close" and run["status"] == "closed")
+        or (run["visibility"] == "manual" and run["revealed"])
     )
-    closed = run.status == "closed"
+    closed = run["status"] == "closed"
     definition.pop("visibility", None)
     if role != "host" and not (closed and show):
         definition.pop("correctAnswer", None)
         definition.pop("explanation", None)
     result = {
-        "id": run.id,
+        "id": run["id"],
         "definition": definition,
-        "status": run.status,
-        "visibility": run.visibility,
-        "revealed": run.revealed,
-        "deadlineAt": run.deadline_at.isoformat() if run.deadline_at else None,
+        "status": run["status"],
+        "visibility": run["visibility"],
+        "revealed": run["revealed"],
+        "deadlineAt": run["deadlineAt"],
     }
     if show:
-        rows = db.scalars(select(Response).where(Response.run_id == run.id)).all()
-        from .activities import aggregate
-
-        result["results"] = aggregate(definition, [r.answer for r in rows])
+        result["results"] = run["results"]
     if participant:
-        own = db.scalar(
-            select(Response).where(
-                Response.run_id == run.id, Response.participant_id == participant
-            )
-        )
-        result["myAnswer"] = own.answer if own else None
+        result["myAnswer"] = run["answers"].get(participant)
     return result
 
 
 def snapshot(id, role, pid):
-    with Session.begin() as db:
-        room = db.scalar(select(Classroom).where(Classroom.id == id).with_for_update())
+    with Session() as db:
+        # All projections must describe the same committed PostgreSQL version.
+        if db.get_bind().dialect.name == "postgresql":
+            db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        room = db.get(Classroom, id)
         if not room:
             raise DomainError("NOT_FOUND", 404)
-        runs = db.scalars(select(QuestionRun).where(QuestionRun.session_id == id)).all()
-        state = state_of(room)
-        changed = state["timer"]["status"] != room.state["timer"]["status"]
-        for run in runs:
-            if (
-                run.status == "open"
-                and run.deadline_at
-                and run.deadline_at <= datetime.now(timezone.utc)
-            ):
-                run.status = "closed"
-                changed = True
-        if changed:
-            publish(db, room, state)
-            db.flush()
         return {
             "state": public_tools(state_of(room)),
             "title": room.title,
@@ -178,10 +213,59 @@ def snapshot(id, role, pid):
             "manifest": room.manifest,
             "nativeDocument": playback_document(room.native_document),
             "runs": [
-                run_projection(db, r, role, pid if role == "audience" else None)
-                for r in runs
+                run_projection(r, role, pid if role == "audience" else None)
+                for r in load_runs(db, id)
             ],
         }
+
+
+def event_updates(id, seen, role, pid, limit=128):
+    """Bounded ordered replay; missing/legacy events require a fresh snapshot."""
+    with Session() as db:
+        version = db.scalar(select(Classroom.version).where(Classroom.id == id))
+        if version is None:
+            raise DomainError("NOT_FOUND", 404)
+        if seen < 0 or seen > version:
+            return None
+        events = db.scalars(
+            select(Event)
+            .where(
+                Event.session_id == id, Event.sequence > seen, Event.sequence <= version
+            )
+            .order_by(Event.sequence)
+            .limit(limit)
+        ).all()
+        expected = seen + 1
+        updates = []
+        for item in events:
+            if (
+                item.sequence != expected
+                or "runs" not in item.payload
+                or "metadata" not in item.payload
+            ):
+                return None
+            updates.append(
+                (
+                    item.sequence,
+                    {
+                        **item.payload["metadata"],
+                        "code": item.payload["metadata"]["code"]
+                        if role == "host"
+                        else None,
+                        "state": item.payload["payload"],
+                        "runs": [
+                            run_projection(
+                                run, role, pid if role == "audience" else None
+                            )
+                            for run in item.payload["runs"]
+                        ],
+                    },
+                )
+            )
+            expected += 1
+        if expected <= version and len(events) < limit:
+            return None
+        return updates, version
 
 
 def command(id, role, pid, message):

@@ -1,4 +1,5 @@
 import asyncio, os, secrets, time
+from anyio import CancelScope
 from datetime import datetime, timezone, timedelta
 from contextlib import asynccontextmanager
 from collections import defaultdict, deque
@@ -30,7 +31,24 @@ from .services import (
     state_of,
     publish,
     command,
+    event_updates,
 )
+from .notifier import notifier
+
+IDENTITY_REVALIDATE_SECONDS = 30
+
+
+@asynccontextmanager
+async def lifespan(app):
+    from .expiration import expiration_loop
+
+    task = asyncio.create_task(expiration_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
 
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").lower() == "true"
 ORIGINS = set(
@@ -76,7 +94,7 @@ def actor(request, db, id, mutation=False):
     return role, pid
 
 
-app = FastAPI(title="Lectern API", version="0.1.0")
+app = FastAPI(title="Lectern API", version="0.1.0", lifespan=lifespan)
 
 
 @app.exception_handler(DomainError)
@@ -398,75 +416,120 @@ async def websocket(id: str, ws: WebSocket):
     except DomainError:
         await ws.close(code=4401)
         return
+    if not await run_in_threadpool(valid_identity, id, role, pid, credential):
+        await ws.close(code=4401)
+        return
     await ws.accept()
     send_lock = asyncio.Lock()
-    stop = asyncio.Event()
 
     async def send(typ, payload, version, command_id=None):
-        async with send_lock:
-            await ws.send_json(
-                {
-                    "protocol": 1,
-                    "type": typ,
-                    "sessionId": id,
-                    "version": version,
-                    "serverTime": datetime.now(timezone.utc).isoformat(),
-                    "payload": payload,
-                    **({"commandId": command_id} if command_id else {}),
-                }
-            )
+        await ws.send_json(
+            {
+                "protocol": 1,
+                "type": typ,
+                "sessionId": id,
+                "version": version,
+                "serverTime": datetime.now(timezone.utc).isoformat(),
+                "payload": payload,
+                **({"commandId": command_id} if command_id else {}),
+            }
+        )
 
-    async def updates():
-        seen = -1
-        last_timer = None
-        while not stop.is_set():
-            if not await run_in_threadpool(valid_identity, id, role, pid, credential):
-                await ws.close(code=4401)
-                return
-            snap = await run_in_threadpool(snapshot, id, role, pid)
-            v = snap["state"]["version"]
-            timer_status = snap["state"]["timer"]["status"]
-            if v > seen or timer_status != last_timer:
-                await send("session.snapshot", snap, v)
-                seen = v
-                last_timer = timer_status
-            await asyncio.sleep(0.15)
+    # Subscribe before reading: a commit during initial sync cannot be lost.
+    with notifier.subscribe(id) as wake:
+        try:
+            seen = int(ws.query_params.get("lastVersion", "-1"))
+        except ValueError:
+            seen = -1
 
-    task = asyncio.create_task(updates())
-    try:
-        while True:
-            raw = await ws.receive_text()
-            if not await run_in_threadpool(valid_identity, id, role, pid, credential):
-                await ws.close(code=4401)
-                break
-            if len(raw) > 65536:
-                await ws.close(code=4409)
-                break
+        async def synchronize():
+            nonlocal seen
+            while True:
+                replay = await run_in_threadpool(event_updates, id, seen, role, pid)
+                async with send_lock:
+                    if replay is None:
+                        snap = await run_in_threadpool(snapshot, id, role, pid)
+                        seen = snap["state"]["version"]
+                        await send("session.snapshot", snap, seen)
+                        return
+                    events, current = replay
+                    for version, payload in events:
+                        await send("session.state", payload, version)
+                        seen = version
+                    if seen >= current:
+                        return
+
+        async def updates():
+            revalidate_at = time.monotonic() + IDENTITY_REVALIDATE_SECONDS
+            while True:
+                timeout = max(0, revalidate_at - time.monotonic())
+                try:
+                    await asyncio.wait_for(wake.wait(), timeout)
+                    wake.clear()
+                    await synchronize()
+                except asyncio.TimeoutError:
+                    if not await run_in_threadpool(
+                        valid_identity, id, role, pid, credential
+                    ):
+                        await ws.close(code=4401)
+                        return
+                    revalidate_at = time.monotonic() + IDENTITY_REVALIDATE_SECONDS
+
+        async def receive():
             import json
 
-            try:
-                m = json.loads(raw)
-                if not isinstance(m, dict):
-                    raise DomainError("INVALID_COMMAND")
-                throttle(("command", id, pid), 120)
-                result = await run_in_threadpool(command, id, role, pid, m)
-                await send("command.ack", result, result["version"], m.get("commandId"))
-            except DomainError as e:
-                snap = await run_in_threadpool(snapshot, id, role, pid)
-                await send(
-                    "command.rejected",
-                    {"code": e.code, "snapshot": snap},
-                    snap["state"]["version"],
-                    m.get("commandId") if isinstance(m, dict) else None,
-                )
-            except (ValueError, TypeError):
-                await send("command.rejected", {"code": "INVALID_COMMAND"}, 0)
-    except WebSocketDisconnect:
-        pass
-    finally:
-        stop.set()
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
+            while True:
+                raw = await ws.receive_text()
+                if not await run_in_threadpool(
+                    valid_identity, id, role, pid, credential
+                ):
+                    await ws.close(code=4401)
+                    return
+                if len(raw) > 65536:
+                    await ws.close(code=4409)
+                    return
+                m = None
+                # Own-connection acknowledgements precede commit wakeups.
+                async with send_lock:
+                    try:
+                        m = json.loads(raw)
+                        if not isinstance(m, dict):
+                            raise DomainError("INVALID_COMMAND")
+                        throttle(("command", id, pid), 120)
+                        result = await run_in_threadpool(command, id, role, pid, m)
+                        await send(
+                            "command.ack", result, result["version"], m.get("commandId")
+                        )
+                    except DomainError as e:
+                        snap = await run_in_threadpool(snapshot, id, role, pid)
+                        await send(
+                            "command.rejected",
+                            {"code": e.code, "snapshot": snap},
+                            snap["state"]["version"],
+                            m.get("commandId") if isinstance(m, dict) else None,
+                        )
+                    except (ValueError, TypeError):
+                        await send(
+                            "command.rejected", {"code": "INVALID_COMMAND"}, seen
+                        )
+
+        tasks = []
+        try:
+            resuming = seen >= 0
+            await synchronize()
+            if resuming:
+                await send("session.ready", {}, seen)
+            tasks = [asyncio.create_task(updates()), asyncio.create_task(receive())]
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+        except (WebSocketDisconnect, asyncio.CancelledError):
+            pass
+        finally:
+            for task in tasks:
+                task.cancel()
+            with CancelScope(shield=True):
+                await asyncio.gather(*tasks, return_exceptions=True)
 
 
 from .author_routes import install as install_authoring

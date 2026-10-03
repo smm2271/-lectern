@@ -258,7 +258,7 @@ def test_postgres_two_hosts_serialize(room):
         assert db.get(Classroom, room["id"]).state["presentation"]["revealStep"] == 2
 
 
-def test_expired_timer_and_quiz_reconcile_persistently(host, room):
+def test_snapshot_is_read_only_and_expiration_is_explicit(host, room):
     from datetime import datetime, timezone, timedelta
     from app.models import QuestionRun
 
@@ -282,7 +282,17 @@ def test_expired_timer_and_quiz_reconcile_persistently(host, room):
         q.deadline_at = datetime.now(timezone.utc) - timedelta(seconds=1)
     snap = host.get(f"/api/v1/sessions/{room['id']}").json()
     assert snap["state"]["timer"]["status"] == "finished"
-    assert snap["runs"][0]["status"] == "closed"
+    assert snap["runs"][0]["status"] == "open"
+    with Session() as db:
+        assert db.get(Classroom, room["id"]).state["timer"]["status"] == "running"
+        assert db.get(QuestionRun, run).status == "open"
+    from app.expiration import expire_due
+
+    expire_due()
+    assert (
+        host.get(f"/api/v1/sessions/{room['id']}").json()["runs"][0]["status"]
+        == "closed"
+    )
     with Session() as db:
         assert db.get(Classroom, room["id"]).state["timer"]["status"] == "finished"
         assert db.get(QuestionRun, run).status == "closed"
