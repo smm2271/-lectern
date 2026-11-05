@@ -1,6 +1,7 @@
 """Separate cookie-free Chromium export worker. Runs with `python -m app.pdf_worker`."""
 
 import base64, io, json, os, re, time, signal, subprocess, sys, tempfile
+from contextlib import ExitStack
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from sqlalchemy import select
@@ -33,14 +34,16 @@ def render_pdf(document, assets):
     ):
         raise ValueError("PDF_PAGE_LIMIT")
     writer = PdfWriter()
-    with sync_playwright() as pw:
+    with sync_playwright() as pw, ExitStack() as cleanup:
         browser = pw.chromium.launch(
             executable_path=os.environ.get("CHROMIUM_PATH") or None,
             args=["--no-sandbox", "--disable-dev-shm-usage"],
         )
+        cleanup.callback(browser.close)
         context = browser.new_context(
             viewport={"width": 1920, "height": 1080}, service_workers="block"
         )
+        cleanup.callback(context.close)
         # User source is trusted, but exports cannot access private networks or credentials.
         context.route("**/*", lambda route: route.abort())
         page = context.new_page()
@@ -101,8 +104,6 @@ def render_pdf(document, assets):
                 )
                 for pdf_page in PdfReader(io.BytesIO(content)).pages:
                     writer.add_page(pdf_page)
-        context.close()
-        browser.close()
     output = io.BytesIO()
     writer.write(output)
     return output.getvalue()
@@ -139,9 +140,14 @@ def render_bounded(document, assets):
         try:
             _, error = process.communicate(timeout=90)
         except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.communicate()
             raise ValueError("EXPORT_TIMEOUT")
+        finally:
+            # Also stop surviving descendants after a failed render or interruption.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
         if process.returncode:
             raise ValueError(error.decode(errors="replace")[-500:])
         return target.read_bytes()
